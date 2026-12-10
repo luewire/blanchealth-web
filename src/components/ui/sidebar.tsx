@@ -117,7 +117,7 @@ export const MobileSidebar = ({
   return (
     <div
       className={cn(
-        "sticky top-0 z-sticky-nav flex h-14 w-full flex-row items-center justify-between border-b border-rule bg-paper-2 px-4 md:hidden",
+        "sticky top-0 z-40 flex h-14 w-full flex-row items-center justify-between border-b border-rule bg-paper-2/95 px-4 backdrop-blur-md md:hidden",
       )}
       {...props}
     >

@@ -2783,25 +2783,80 @@ export default function DashboardClient() {
 
       <nav
         aria-label="Navigasi cepat mobile"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-rule bg-paper-2/95 px-1 py-1.5 backdrop-blur-md md:hidden"
+        className="fixed inset-x-4 bottom-3 z-40 mx-auto max-w-sm md:hidden"
       >
-        {navItems.map((item) => {
-          const active = tab === item.key;
-          return (
+        <div className="relative grid h-16 grid-cols-5 items-center rounded-[28px] border border-rule bg-paper-2/95 px-2 shadow-pop backdrop-blur-md">
+          {(["perangkat", "kanal"] as TabKey[]).map((key) => {
+            const item = navItems.find((n) => n.key === key)!;
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => switchTab(key)}
+                aria-label={item.label}
+                title={item.label}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                  active ? "text-accent" : "text-muted hover:text-ink"
+                }`}
+              >
+                <span className="shrink-0">{item.icon}</span>
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full transition-opacity ${
+                    active ? "bg-accent opacity-100" : "opacity-0"
+                  }`}
+                />
+              </button>
+            );
+          })}
+
+          <div className="relative flex h-full flex-col items-center justify-end pb-2">
             <button
-              key={item.key}
               type="button"
-              onClick={() => switchTab(item.key)}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--r-sm)] px-1 text-[11px] font-medium transition-colors ${
-                active ? "text-accent" : "text-muted hover:text-ink"
-              }`}
+              onClick={() => switchTab("beranda")}
+              aria-label="Beranda"
+              title="Beranda"
+              aria-current={tab === "beranda" ? "page" : undefined}
+              className="absolute -top-5 flex size-12 items-center justify-center rounded-full bg-accent text-accent-ink ring-[5px] ring-paper shadow-pop transition-transform active:scale-95"
             >
-              <span className="shrink-0">{item.icon}</span>
-              <span className="truncate max-w-full">{item.label}</span>
+              <Home size={20} strokeWidth={1.9} />
             </button>
-          );
-        })}
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full transition-opacity ${
+                tab === "beranda" ? "bg-accent opacity-100" : "opacity-0"
+              }`}
+            />
+          </div>
+
+          {(["target", "akun"] as TabKey[]).map((key) => {
+            const item = navItems.find((n) => n.key === key)!;
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => switchTab(key)}
+                aria-label={item.label}
+                title={item.label}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                  active ? "text-accent" : "text-muted hover:text-ink"
+                }`}
+              >
+                <span className="shrink-0">{item.icon}</span>
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full transition-opacity ${
+                    active ? "bg-accent opacity-100" : "opacity-0"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       <Dialog open={showHelpDialog} onOpenChange={setShowHelpDialog}>

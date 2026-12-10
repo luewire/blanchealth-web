@@ -65,7 +65,7 @@
 
 @media (max-width: 767px) {
   .bh-main {
-    padding: var(--space-md) var(--gutter) 5.5rem;
+    padding: var(--space-md) var(--gutter) 6.5rem;
   }
 }
 
