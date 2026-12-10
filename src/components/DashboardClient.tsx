@@ -1184,6 +1184,7 @@ export default function DashboardClient() {
                   size="icon-sm"
                   disabled={activeIndex <= 0}
                   aria-label="Hari sebelumnya"
+                  className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0"
                   onClick={() => {
                     if (activeIndex > 0) {
                       setSelectedDate(state.summaries[activeIndex - 1].localDate);
@@ -1196,7 +1197,7 @@ export default function DashboardClient() {
                   aria-label="Pilih tanggal riwayat"
                   value={activeSummary?.localDate ?? ""}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-8 flex-1 sm:flex-initial min-w-0 sm:min-w-[140px] border-0 bg-transparent text-xs font-mono bh-num shadow-none"
+                  className="h-10 sm:h-8 flex-1 sm:flex-initial min-w-0 sm:min-w-[140px] border-0 bg-transparent text-xs font-mono bh-num shadow-none"
                 >
                   {[...state.summaries].reverse().map((s) => (
                     <option key={s.localDate} value={s.localDate}>
@@ -1209,6 +1210,7 @@ export default function DashboardClient() {
                   size="icon-sm"
                   disabled={activeIndex >= state.summaries.length - 1}
                   aria-label="Hari berikutnya"
+                  className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0"
                   onClick={() => {
                     if (activeIndex < state.summaries.length - 1) {
                       setSelectedDate(state.summaries[activeIndex + 1].localDate);
@@ -1394,7 +1396,7 @@ export default function DashboardClient() {
                 ? defaultRibbonIdx
                 : ribbonPts.length - 1;
           const activeRibbonPt = ribbonPts[activeRibbonIdx] ?? ribbonPts[0];
-          const clampedPillLeft = Math.min(86, Math.max(14, activeRibbonPt.pct));
+          const clampedPillLeft = Math.min(78, Math.max(22, activeRibbonPt.pct));
           const upperOuter = ribbonPts.map((p) => `${p.x},${ribbonMidY - p.spread}`).join(" ");
           const lowerOuter = [...ribbonPts].reverse().map((p) => `${p.x},${ribbonMidY + p.spread}`).join(" ");
           const upperInner = ribbonPts.map((p) => `${p.x},${ribbonMidY - p.spread * 0.55}`).join(" ");
@@ -1643,6 +1645,7 @@ export default function DashboardClient() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        className="min-h-11 sm:min-h-0"
                         onClick={() => handleEnqueueCommand("log_water", { ml: 250 })}
                       >
                         +250 ml Air
@@ -1650,6 +1653,7 @@ export default function DashboardClient() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        className="min-h-11 sm:min-h-0"
                         onClick={() => handleEnqueueCommand("log_water", { ml: 500 })}
                       >
                         +500 ml Air
@@ -1678,9 +1682,14 @@ export default function DashboardClient() {
                         value={quickWeight}
                         onChange={(e) => setQuickWeight(e.target.value)}
                         placeholder="Berat (kg)"
-                        className="h-9 sm:h-8 flex-1 min-w-0 sm:w-28 text-xs"
+                        className="h-11 sm:h-8 flex-1 min-w-0 sm:w-28 text-sm sm:text-xs"
                       />
-                      <Button type="submit" variant="default" size="sm">
+                      <Button
+                        type="submit"
+                        variant="default"
+                        size="sm"
+                        className="min-h-11 sm:min-h-0 px-4 sm:px-3"
+                      >
                         Simpan
                       </Button>
                     </form>
@@ -2783,79 +2792,132 @@ export default function DashboardClient() {
 
       <nav
         aria-label="Navigasi cepat mobile"
-        className="fixed inset-x-4 bottom-3 z-40 mx-auto max-w-sm md:hidden"
+        className="fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm md:hidden"
       >
-        <div className="relative grid h-16 grid-cols-5 items-center rounded-[28px] border border-rule bg-paper-2/95 px-2 shadow-pop backdrop-blur-md">
-          {(["perangkat", "kanal"] as TabKey[]).map((key) => {
-            const item = navItems.find((n) => n.key === key)!;
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => switchTab(key)}
-                aria-label={item.label}
-                title={item.label}
-                aria-current={active ? "page" : undefined}
-                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
-                  active ? "text-accent" : "text-muted hover:text-ink"
-                }`}
-              >
-                <span className="shrink-0">{item.icon}</span>
-                <span
-                  aria-hidden="true"
-                  className={`size-1.5 rounded-full transition-opacity ${
-                    active ? "bg-accent opacity-100" : "opacity-0"
+        <div className="relative flex h-16 items-stretch drop-shadow-[0_12px_28px_rgba(0,0,0,0.28)]">
+          {/* Left wing */}
+          <div className="grid flex-1 grid-cols-2 items-center rounded-l-[28px] border-y border-l border-rule bg-paper-2/95 pl-2 backdrop-blur-md">
+            {(["perangkat", "kanal"] as TabKey[]).map((key) => {
+              const item = navItems.find((n) => n.key === key)!;
+              const active = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    if (active) {
+                      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+                    } else {
+                      switchTab(key);
+                    }
+                  }}
+                  aria-label={item.label}
+                  title={item.label}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                    active ? "text-accent" : "text-muted hover:text-ink"
                   }`}
-                />
-              </button>
-            );
-          })}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full transition-opacity ${
+                      active ? "bg-accent opacity-100" : "opacity-0"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
 
-          <div className="relative flex h-full flex-col items-center justify-end pb-2">
+          {/* Center curved notch + elevated primary button */}
+          <div className="relative flex w-[88px] shrink-0 flex-col items-center justify-end pb-2">
+            <svg
+              viewBox="0 0 88 64"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <path
+                d="M0,0.5 C19,0.5 22,30 44,30 C66,30 69,0.5 88,0.5 L88,63.5 L0,63.5 Z"
+                fill="var(--color-paper-2)"
+              />
+              <path
+                d="M0,0.5 C19,0.5 22,30 44,30 C66,30 69,0.5 88,0.5"
+                fill="none"
+                stroke="var(--color-rule)"
+                strokeWidth="1"
+              />
+              <line
+                x1="0"
+                y1="63.5"
+                x2="88"
+                y2="63.5"
+                stroke="var(--color-rule)"
+                strokeWidth="1"
+              />
+            </svg>
             <button
               type="button"
-              onClick={() => switchTab("beranda")}
+              onClick={() => {
+                if (tab === "beranda") {
+                  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+                } else {
+                  switchTab("beranda");
+                }
+              }}
               aria-label="Beranda"
               title="Beranda"
               aria-current={tab === "beranda" ? "page" : undefined}
-              className="absolute -top-5 flex size-12 items-center justify-center rounded-full bg-accent text-accent-ink ring-[5px] ring-paper shadow-pop transition-transform active:scale-95"
+              className="relative z-10 -mt-6 mb-1.5 flex size-12 items-center justify-center rounded-full bg-accent text-accent-ink shadow-[0_8px_20px_rgba(0,0,0,0.28)] transition-transform active:scale-95"
             >
               <Home size={20} strokeWidth={1.9} />
             </button>
             <span
               aria-hidden="true"
-              className={`size-1.5 rounded-full transition-opacity ${
+              className={`relative z-10 size-1.5 rounded-full transition-opacity ${
                 tab === "beranda" ? "bg-accent opacity-100" : "opacity-0"
               }`}
             />
           </div>
 
-          {(["target", "akun"] as TabKey[]).map((key) => {
-            const item = navItems.find((n) => n.key === key)!;
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => switchTab(key)}
-                aria-label={item.label}
-                title={item.label}
-                aria-current={active ? "page" : undefined}
-                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
-                  active ? "text-accent" : "text-muted hover:text-ink"
-                }`}
-              >
-                <span className="shrink-0">{item.icon}</span>
-                <span
-                  aria-hidden="true"
-                  className={`size-1.5 rounded-full transition-opacity ${
-                    active ? "bg-accent opacity-100" : "opacity-0"
+          {/* Right wing */}
+          <div className="grid flex-1 grid-cols-2 items-center rounded-r-[28px] border-y border-r border-rule bg-paper-2/95 pr-2 backdrop-blur-md">
+            {(["target", "akun"] as TabKey[]).map((key) => {
+              const item = navItems.find((n) => n.key === key)!;
+              const active = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    if (active) {
+                      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+                    } else {
+                      switchTab(key);
+                    }
+                  }}
+                  aria-label={item.label}
+                  title={item.label}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                    active ? "text-accent" : "text-muted hover:text-ink"
                   }`}
-                />
-              </button>
-            );
-          })}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full transition-opacity ${
+                      active ? "bg-accent opacity-100" : "opacity-0"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
 
