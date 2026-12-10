@@ -518,7 +518,7 @@ export default function DashboardClient() {
     const oauthProvider = params.get("provider");
     if (oauthStatus === "verifying") {
       setTab("perangkat");
-      setNotice(`Menyelesaikan otorisasi ${oauthProvider ?? "perangkat"} dengan server pribadi…`);
+      setNotice(`Menghubungkan ${oauthProvider ?? "perangkat"} ke akun Anda…`);
       window.history.replaceState({}, "", "/app?tab=perangkat");
     } else if (oauthStatus === "failed") {
       setTab("perangkat");
@@ -659,8 +659,7 @@ export default function DashboardClient() {
         sourcePriorities: priorities,
       });
       setNotice(
-        customNotice ??
-          "Pengaturan masuk antrean sinkronisasi. Server pribadi akan menerapkannya dalam beberapa detik.",
+        customNotice ?? "Pengaturan berhasil disimpan.",
       );
       await refreshState(authId, false);
     } catch (e) {
@@ -713,7 +712,7 @@ export default function DashboardClient() {
         keyVersion: Number(process.env.NEXT_PUBLIC_VPS_KEY_VERSION ?? "1"),
         masked,
       });
-      setNotice("Menyimpan dan memvalidasi kunci di server pribadi…");
+      setNotice("Menyimpan dan memeriksa kunci API Anda…");
       await refreshState(authId, false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyimpan kunci.");
@@ -942,7 +941,15 @@ export default function DashboardClient() {
         idempotencyKey: `${type}:${authId}:${Date.now()}`,
       });
       if (!isQuickLog) {
-        setNotice("Permintaan masuk antrean server pribadi.");
+        const actionMessage =
+          type === "sync_now"
+            ? "Sinkronisasi perangkat sedang berjalan…"
+            : type === "disconnect_provider"
+              ? "Perangkat sedang diputuskan…"
+              : type === "delete_user_data"
+                ? "Permintaan penghapusan data sedang diproses…"
+                : "Perubahan sedang diproses…";
+        setNotice(actionMessage);
         await refreshState(authId, false);
       }
     } catch (e) {
@@ -1165,7 +1172,7 @@ export default function DashboardClient() {
                 ? "Pratinjau data contoh — semua perubahan disimulasikan di browser."
                 : tab === "beranda"
                   ? "Ringkasan aktivitas, kalori, dan pemulihan harianmu."
-                  : `${state.user.displayName ?? "Akun"} — server pribadi terhubung`}
+                  : `${state.user.displayName ?? "Akun"} — akun terhubung`}
             </p>
           </div>
 
@@ -2716,7 +2723,7 @@ export default function DashboardClient() {
                 <Button
                   variant="secondary"
                   onClick={() =>
-                    setNotice("Permintaan ekspor data masuk antrean VPS.")
+                    setNotice("Ekspor data Anda sedang disiapkan…")
                   }
                 >
                   <Download />
