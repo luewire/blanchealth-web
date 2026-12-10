@@ -737,6 +737,7 @@ details:not([open]) .masthead__drawer {
 
   .hero__art {
     min-height: auto;
+    padding: 12px;
   }
 
   .ly-piece--main.d-win {
@@ -746,6 +747,7 @@ details:not([open]) .masthead__drawer {
     right: auto;
     bottom: auto;
     width: 100%;
+    border-radius: var(--r-md, 12px);
   }
 
   .d-win__body {
@@ -1285,12 +1287,25 @@ details:not([open]) .masthead__drawer {
 }
 
 @media (max-width: 40rem) {
-  .pv-grid,
-  .pv-kpis {
+  .product-slot {
+    min-height: 0;
+    padding: 12px;
+  }
+  .pv-shell {
+    padding: 12px;
+    gap: 10px;
+  }
+  .pv-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pv-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pv-pills {
     display: none;
+  }
+  .workflow-deck__panel {
+    padding: var(--space-md);
   }
 }
 
@@ -1974,6 +1989,20 @@ details:not([open]) .masthead__drawer {
 
   .spec-table td:last-child {
     text-align: left;
+  }
+
+  .closing-card {
+    padding: var(--space-md);
+    gap: var(--space-lg);
+  }
+
+  .site-footer__top {
+    gap: var(--space-md);
+    padding-bottom: var(--space-md);
+  }
+
+  .site-footer__nav {
+    gap: var(--space-md);
   }
 }
 
