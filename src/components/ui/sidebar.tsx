@@ -115,38 +115,41 @@ export const MobileSidebar = ({
 }: React.ComponentProps<"div">) => {
   const { open, setOpen } = useSidebar();
   return (
-    <div
-      className={cn(
-        "sticky top-0 z-40 flex min-h-14 w-full flex-row items-center justify-between border-b border-rule bg-paper-2/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden",
-      )}
-      {...props}
-    >
-      <div className="flex w-full items-center justify-between z-20">
-        <div className="flex items-center gap-2">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-            className="text-accent shrink-0"
+    <>
+      <div
+        className={cn(
+          "sticky top-0 z-40 flex min-h-14 w-full flex-row items-center justify-between border-b border-rule bg-paper-2/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden",
+        )}
+        {...props}
+      >
+        <div className="flex w-full items-center justify-between z-20">
+          <div className="flex items-center gap-2">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              className="text-accent shrink-0"
+            >
+              <path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" />
+            </svg>
+            <span className="text-sm font-semibold tracking-tight text-ink">
+              BlancHealth
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-label="Buka menu navigasi"
+            className="inline-flex size-10 items-center justify-center rounded-[var(--r-sm)] text-ink hover:bg-paper-3"
           >
-            <path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" />
-          </svg>
-          <span className="text-sm font-semibold tracking-tight text-ink">
-            BlancHealth
-          </span>
+            <IconMenu2 size={20} stroke={1.75} />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label="Buka menu navigasi"
-          className="inline-flex size-10 items-center justify-center rounded-[var(--r-sm)] text-ink hover:bg-paper-3"
-        >
-          <IconMenu2 size={20} stroke={1.75} />
-        </button>
       </div>
+
       <AnimatePresence>
         {open && (
           <motion.div
@@ -158,14 +161,14 @@ export const MobileSidebar = ({
               ease: "easeInOut",
             }}
             className={cn(
-              "fixed inset-0 z-[100] flex h-full w-full flex-col justify-between bg-paper-2 p-6",
+              "fixed inset-0 z-[100] flex h-dvh w-full flex-col justify-between bg-paper-2 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:hidden",
               className,
             )}
           >
             <button
               type="button"
               aria-label="Tutup menu navigasi"
-              className="absolute right-5 top-5 z-50 inline-flex size-10 items-center justify-center rounded-[var(--r-sm)] text-ink hover:bg-paper-3"
+              className="absolute right-5 top-[max(1.25rem,env(safe-area-inset-top))] z-50 inline-flex size-10 items-center justify-center rounded-[var(--r-sm)] text-ink hover:bg-paper-3"
               onClick={() => setOpen(false)}
             >
               <IconX size={20} stroke={1.75} />
@@ -174,7 +177,7 @@ export const MobileSidebar = ({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 
