@@ -63,6 +63,12 @@
   padding: var(--space-xl) var(--gutter) var(--space-3xl);
 }
 
+@media (max-width: 767px) {
+  .bh-main {
+    padding: var(--space-md) var(--gutter) 5.5rem;
+  }
+}
+
 /* Section heading used across tabs: a hairline above, the title and an optional aside on one line */
 .bh-section-head {
   display: flex;

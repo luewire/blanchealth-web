@@ -1176,9 +1176,9 @@ export default function DashboardClient() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
             {tab === "beranda" && state.summaries.length > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-2 py-1">
+              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 rounded-full border border-rule bg-paper-2 px-2 py-1">
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -1196,7 +1196,7 @@ export default function DashboardClient() {
                   aria-label="Pilih tanggal riwayat"
                   value={activeSummary?.localDate ?? ""}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-7 w-auto min-w-[140px] border-0 bg-transparent text-xs font-mono bh-num shadow-none"
+                  className="h-8 flex-1 sm:flex-initial min-w-0 sm:min-w-[140px] border-0 bg-transparent text-xs font-mono bh-num shadow-none"
                 >
                   {[...state.summaries].reverse().map((s) => (
                     <option key={s.localDate} value={s.localDate}>
@@ -1228,10 +1228,6 @@ export default function DashboardClient() {
                 )}
               </div>
             )}
-            <Badge variant={badge.variant} role="status" className="sm:hidden">
-              <Activity />
-              <span>{badge.label}</span>
-            </Badge>
           </div>
         </div>
 
@@ -1445,8 +1441,8 @@ export default function DashboardClient() {
             <div className="space-y-5">
               {/* Row 1: 2x2 Metric Grid (5 cols) + Wide 7-Day Trend Card (7 cols) */}
               <div className="grid gap-5 lg:grid-cols-12">
-                <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-                  <Surface className="flex flex-col justify-between gap-4 p-5">
+                <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
+                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Kalori Hari Ini</span>
                       <span className="text-[11px] font-mono text-accent bh-num">
@@ -1454,7 +1450,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-3xl text-ink">
+                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
                         <NumberFlow value={kcalNow} locales="id-ID" />
                         <span className="ml-1 text-xs font-normal text-muted">kkal</span>
                       </div>
@@ -1462,7 +1458,7 @@ export default function DashboardClient() {
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-4 p-5">
+                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Protein</span>
                       <span className="text-[11px] font-mono text-muted bh-num">
@@ -1470,7 +1466,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-3xl text-ink">
+                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
                         {proteinNow}
                         <span className="ml-1 text-xs font-normal text-muted">g</span>
                       </div>
@@ -1478,7 +1474,7 @@ export default function DashboardClient() {
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-4 p-5">
+                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Langkah Harian</span>
                       <span className="text-[11px] font-mono text-muted bh-num">
@@ -1486,7 +1482,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-3xl text-ink">
+                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
                         {stepsNow >= 1000
                           ? `${(stepsNow / 1000).toFixed(1)}`
                           : stepsNow}
@@ -1498,7 +1494,7 @@ export default function DashboardClient() {
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-4 p-5">
+                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Hidrasi</span>
                       <span className="text-[11px] font-mono text-muted bh-num">
@@ -1506,7 +1502,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-3xl text-ink">
+                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
                         {fmtID(waterNow)}
                         <span className="ml-1 text-xs font-normal text-muted">ml</span>
                       </div>
@@ -1641,7 +1637,7 @@ export default function DashboardClient() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3.5">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 border-t border-rule pt-3.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium text-muted">Catat cepat</span>
                       <Button
@@ -1670,7 +1666,7 @@ export default function DashboardClient() {
                         setQuickWeight("");
                         void handleEnqueueCommand("log_weight", { kg });
                       }}
-                      className="flex items-center gap-2"
+                      className="flex w-full sm:w-auto items-center gap-2"
                     >
                       <label htmlFor="quick-weight-input" className="sr-only">
                         Berat badan (kg)
@@ -1682,7 +1678,7 @@ export default function DashboardClient() {
                         value={quickWeight}
                         onChange={(e) => setQuickWeight(e.target.value)}
                         placeholder="Berat (kg)"
-                        className="h-8 w-28 text-xs"
+                        className="h-9 sm:h-8 flex-1 min-w-0 sm:w-28 text-xs"
                       />
                       <Button type="submit" variant="default" size="sm">
                         Simpan
@@ -1796,7 +1792,7 @@ export default function DashboardClient() {
                     </div>
 
                     <div
-                      className="grid grid-cols-24 gap-1"
+                      className="grid grid-cols-24 gap-[2px] sm:gap-1"
                       role="img"
                       aria-label={`Progres kalori ${kcalPct} persen`}
                     >
@@ -2784,6 +2780,29 @@ export default function DashboardClient() {
           </div>
         )}
       </main>
+
+      <nav
+        aria-label="Navigasi cepat mobile"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-rule bg-paper-2/95 px-1 py-1.5 backdrop-blur-md md:hidden"
+      >
+        {navItems.map((item) => {
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => switchTab(item.key)}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--r-sm)] px-1 text-[11px] font-medium transition-colors ${
+                active ? "text-accent" : "text-muted hover:text-ink"
+              }`}
+            >
+              <span className="shrink-0">{item.icon}</span>
+              <span className="truncate max-w-full">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       <Dialog open={showHelpDialog} onOpenChange={setShowHelpDialog}>
         <DialogContent>

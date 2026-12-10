@@ -122,9 +122,21 @@ export const MobileSidebar = ({
       {...props}
     >
       <div className="flex w-full items-center justify-between z-20">
-        <span className="text-sm font-semibold tracking-tight text-ink">
-          BlancHealth
-        </span>
+        <div className="flex items-center gap-2">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+            className="text-accent shrink-0"
+          >
+            <path d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" />
+          </svg>
+          <span className="text-sm font-semibold tracking-tight text-ink">
+            BlancHealth
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => setOpen(!open)}

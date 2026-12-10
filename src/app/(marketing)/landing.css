@@ -736,14 +736,16 @@ details:not([open]) .masthead__drawer {
   }
 
   .hero__art {
-    min-height: 290px;
+    min-height: auto;
   }
 
   .ly-piece--main.d-win {
-    top: 20px;
-    left: 16px;
-    right: -16px;
-    bottom: -16px;
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
   }
 
   .d-win__body {
@@ -755,7 +757,40 @@ details:not([open]) .masthead__drawer {
   }
 
   .d-main {
-    padding: 14px 20px 16px 14px;
+    padding: 14px;
+  }
+
+  .d-main__head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .d-tabs {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .d-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .d-row .d-chip {
+    display: none;
+  }
+
+  .d-thumb {
+    width: 28px;
+    height: 28px;
+  }
+
+  .tg-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tg-actions .btn {
+    width: 100%;
   }
 
   .ly-piece--note.d-card {
