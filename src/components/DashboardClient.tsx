@@ -891,38 +891,48 @@ export default function DashboardClient() {
     payload: Record<string, unknown>,
   ) {
     setError(null);
-    setNotice(null);
-    if (demoMode) {
+    const isQuickLog = type === "log_water" || type === "log_weight";
+    if (!isQuickLog) {
+      setNotice(null);
+    }
+
+    const applyOptimisticQuickLog = (
+      prev: DashboardState | null,
+    ): DashboardState | null => {
+      if (!prev || prev.summaries.length === 0) return prev;
+      const nextSummaries = [...prev.summaries];
+      const last = nextSummaries[nextSummaries.length - 1];
       if (type === "log_water" && typeof payload.ml === "number") {
-        const addMl = payload.ml;
-        setState((prev) => {
-          if (!prev || prev.summaries.length === 0) return prev;
-          const nextSummaries = [...prev.summaries];
-          const last = nextSummaries[nextSummaries.length - 1];
-          nextSummaries[nextSummaries.length - 1] = {
-            ...last,
-            waterMl: last.waterMl + addMl,
-          };
-          return { ...prev, summaries: nextSummaries };
-        });
-        setNotice(`+${addMl} ml air dicatat (pratinjau demo).`);
-        return;
+        nextSummaries[nextSummaries.length - 1] = {
+          ...last,
+          waterMl: last.waterMl + payload.ml,
+        };
+        return { ...prev, summaries: nextSummaries };
       }
       if (type === "log_weight" && typeof payload.kg === "number") {
-        const kg = payload.kg;
-        setState((prev) => {
-          if (!prev || prev.summaries.length === 0) return prev;
-          const nextSummaries = [...prev.summaries];
-          const last = nextSummaries[nextSummaries.length - 1];
-          nextSummaries[nextSummaries.length - 1] = { ...last, weightKg: kg };
-          return { ...prev, summaries: nextSummaries };
-        });
-        setNotice(`Berat ${kg.toFixed(1).replace(".", ",")} kg dicatat (pratinjau demo).`);
+        nextSummaries[nextSummaries.length - 1] = {
+          ...last,
+          weightKg: payload.kg,
+        };
+        return { ...prev, summaries: nextSummaries };
+      }
+      return prev;
+    };
+
+    if (demoMode) {
+      if (isQuickLog) {
+        setState(applyOptimisticQuickLog);
         return;
       }
       setNotice(`Aksi ${type} disimulasikan pada mode demo.`);
       return;
     }
+
+    const previousState = isQuickLog ? state : null;
+    if (isQuickLog) {
+      setState(applyOptimisticQuickLog);
+    }
+
     try {
       const client = getConvexClient();
       await client.mutation(anyApi.dashboard.enqueueCommand, {
@@ -931,9 +941,14 @@ export default function DashboardClient() {
         payloadJson: JSON.stringify(payload),
         idempotencyKey: `${type}:${authId}:${Date.now()}`,
       });
-      setNotice("Permintaan masuk antrean server pribadi.");
-      await refreshState(authId, false);
+      if (!isQuickLog) {
+        setNotice("Permintaan masuk antrean server pribadi.");
+        await refreshState(authId, false);
+      }
     } catch (e) {
+      if (isQuickLog && previousState) {
+        setState(previousState);
+      }
       setError(e instanceof Error ? e.message : "Gagal mengirim perintah.");
     }
   }
