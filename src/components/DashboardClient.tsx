@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Clipboard,
   Download,
+  HelpCircle,
   Home,
   KeyRound,
   LogOut,
@@ -228,7 +229,7 @@ function DashboardSidebarContent({
   navItems,
   tab,
   switchTab,
-  badge,
+  onOpenHelp,
   theme,
   toggleTheme,
   confirmLogout,
@@ -238,7 +239,7 @@ function DashboardSidebarContent({
   navItems: { key: TabKey; label: string; icon: React.ReactNode }[];
   tab: TabKey;
   switchTab: (next: TabKey) => void;
-  badge: { variant: "ok" | "warn" | "danger" | "neutral"; label: string };
+  onOpenHelp: () => void;
   theme: "light" | "dark";
   toggleTheme: () => void;
   confirmLogout: boolean;
@@ -305,22 +306,16 @@ function DashboardSidebarContent({
       </div>
 
       <div className="flex flex-col gap-1 border-t border-rule pt-3 pb-14">
-        <div
-          className="flex min-h-9 items-center gap-3 px-2.5 text-xs font-medium text-muted whitespace-nowrap"
-          title={`Worker: ${badge.label}`}
+        <button
+          type="button"
+          onClick={() => {
+            onOpenHelp();
+            setOpen(false);
+          }}
+          title="Butuh bantuan"
+          className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
         >
-          <span className="inline-flex size-4 shrink-0 items-center justify-center">
-            <span
-              className={`size-2 rounded-full ${
-                badge.variant === "ok"
-                  ? "bg-success"
-                  : badge.variant === "warn"
-                    ? "bg-accent"
-                    : "bg-error"
-              }`}
-              aria-hidden="true"
-            />
-          </span>
+          <HelpCircle className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
           <motion.span
             animate={{
               display: showLabel ? "inline-block" : "none",
@@ -328,9 +323,9 @@ function DashboardSidebarContent({
             }}
             transition={{ duration: 0.15 }}
           >
-            Worker: {badge.label}
+            Butuh bantuan
           </motion.span>
-        </div>
+        </button>
 
         <Link
           href="/?landing=1"
@@ -466,6 +461,7 @@ export default function DashboardClient() {
   const [pairCode, setPairCode] = useState<string | null>(null);
   const [copiedPair, setCopiedPair] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showHelpDialog, setShowHelpDialog] = useState(false);
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [quickWeight, setQuickWeight] = useState("");
@@ -1119,7 +1115,7 @@ export default function DashboardClient() {
             navItems={navItems}
             tab={tab}
             switchTab={switchTab}
-            badge={badge}
+            onOpenHelp={() => setShowHelpDialog(true)}
             theme={theme}
             toggleTheme={toggleTheme}
             confirmLogout={confirmLogout}
@@ -2766,6 +2762,56 @@ export default function DashboardClient() {
           </div>
         )}
       </main>
+
+      <Dialog open={showHelpDialog} onOpenChange={setShowHelpDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Butuh bantuan?</DialogTitle>
+            <DialogDescription>
+              Panduan singkat penggunaan BlancHealth dan status koneksi bot.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-2 text-sm text-ink-2">
+            <div className="space-y-2 rounded-[var(--r-sm)] border border-rule bg-paper-2 p-3">
+              <div className="font-medium text-ink">Cara catat makanan &amp; nutrisi</div>
+              <p className="text-xs leading-relaxed text-muted">
+                Kirim foto makanan atau ketik nama makanan langsung ke chat Telegram{" "}
+                <span className="font-medium text-ink">@blanchealthbot</span>. Estimasi
+                kalori dan makronutrisi akan otomatis masuk ke ringkasan harian Anda.
+              </p>
+            </div>
+            <div className="space-y-2 rounded-[var(--r-sm)] border border-rule bg-paper-2 p-3">
+              <div className="font-medium text-ink">Perangkat &amp; sinkronisasi</div>
+              <p className="text-xs leading-relaxed text-muted">
+                Hubungkan Google Health / Fitbit, Whoop, atau Garmin di tab{" "}
+                <span className="font-medium text-ink">Perangkat</span>, atau unggah
+                ekspor CSV/ZIP. Untuk ganti kunci AI pribadi, buka tab{" "}
+                <span className="font-medium text-ink">Akun</span>.
+              </p>
+            </div>
+            <div className="flex items-center justify-between rounded-[var(--r-sm)] border border-rule px-3 py-2 text-xs">
+              <span className="text-muted">Status bot &amp; worker</span>
+              <Badge variant={badge.variant} role="status">
+                <span>{badge.label}</span>
+              </Badge>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="secondary" onClick={() => setShowHelpDialog(false)}>
+                Tutup
+              </Button>
+              <Button asChild>
+                <a
+                  href="https://t.me/blanchealthbot"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Buka @blanchealthbot
+                </a>
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );
