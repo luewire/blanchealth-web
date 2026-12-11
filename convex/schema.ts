@@ -285,7 +285,13 @@ export default defineSchema({
     uptimeSec: v.number(),
     queueDepth: v.number(),
     memoryBytes: v.number(),
+    memoryLimitBytes: v.optional(v.number()),
     googleHealthClientId: v.optional(v.string()),
+    region: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    enabled: v.optional(v.boolean()),
+    registeredAt: v.optional(v.number()),
+    registeredBy: v.optional(v.id("users")),
     lastSeenAt: v.number(),
   }).index("by_worker", ["workerId"]),
 });

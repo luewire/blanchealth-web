@@ -246,9 +246,30 @@ export const DEMO_INTEGRATIONS: AdminIntegrationsData = {
   ],
 };
 
+export type DemoWorkerRow = AdminOverview["workers"][number];
+
+export const INITIAL_DEMO_WORKERS: DemoWorkerRow[] = [
+  {
+    workerId: "vps-jakarta-01",
+    version: "0.1.0",
+    uptimeSec: 172840,
+    queueDepth: 0,
+    memoryBytes: 88 * 1024 * 1024,
+    memoryLimitBytes: 256 * 1024 * 1024,
+    hasGoogleHealthClientId: true,
+    lastSeenAt: NOW - 18000,
+    hasHeartbeat: true,
+    enabled: true,
+    region: "ap-southeast-3",
+    notes: "Worker utama Jakarta",
+    registeredAt: NOW - 14 * DAY,
+  },
+];
+
 export function buildDemoOverview(
   invites: AdminInviteRow[],
   queue: Record<QueueSource, QueueItemRow[]>,
+  workers: DemoWorkerRow[] = INITIAL_DEMO_WORKERS,
 ): AdminOverview {
   const inviteCounts = { pending: 0, accepted: 0, revoked: 0 };
   for (const inv of invites) {
@@ -348,22 +369,18 @@ export function buildDemoOverview(
         disconnected: 0,
       },
     },
-    workers: [
-      {
-        workerId: "vps-jakarta-01",
-        version: "0.1.0",
-        uptimeSec: 172840,
-        queueDepth:
-          commandCounts.pending +
-          commandCounts.claimed +
-          providerPending +
-          channelPending,
-        memoryBytes: 88 * 1024 * 1024,
-        memoryLimitBytes: 256 * 1024 * 1024,
-        hasGoogleHealthClientId: true,
-        lastSeenAt: Date.now() - 18000,
-      },
-    ],
+    workers: workers.map((w) =>
+      w.hasHeartbeat
+        ? {
+            ...w,
+            queueDepth:
+              commandCounts.pending +
+              commandCounts.claimed +
+              providerPending +
+              channelPending,
+          }
+        : w,
+    ),
     recentFailures,
   };
 }

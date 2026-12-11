@@ -54,6 +54,7 @@ export interface DashboardState {
     displayName?: string;
     timezone: string;
     primaryChannel: "telegram" | "whatsapp" | "line";
+    role?: "user" | "admin";
   };
   settings: {
     timezone: string;

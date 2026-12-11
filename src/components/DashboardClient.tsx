@@ -22,6 +22,7 @@ import {
   MessageSquare,
   Moon,
   RefreshCw,
+  Shield,
   Sun,
   Target,
   Trash2,
@@ -229,6 +230,7 @@ function DashboardSidebarContent({
   navItems,
   tab,
   switchTab,
+  isAdmin,
   onOpenHelp,
   theme,
   toggleTheme,
@@ -239,6 +241,7 @@ function DashboardSidebarContent({
   navItems: { key: TabKey; label: string; icon: React.ReactNode }[];
   tab: TabKey;
   switchTab: (next: TabKey) => void;
+  isAdmin: boolean;
   onOpenHelp: () => void;
   theme: "light" | "dark";
   toggleTheme: () => void;
@@ -306,6 +309,26 @@ function DashboardSidebarContent({
       </div>
 
       <div className="flex flex-col gap-1 border-t border-rule pt-3 pb-14">
+        {isAdmin && (
+          <Link
+            href="/admin"
+            onClick={() => setOpen(false)}
+            title="Konsol Admin"
+            className="flex min-h-10 w-full items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 no-underline whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
+          >
+            <Shield className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
+            <motion.span
+              animate={{
+                display: showLabel ? "inline-block" : "none",
+                opacity: showLabel ? 1 : 0,
+              }}
+              transition={{ duration: 0.15 }}
+            >
+              Konsol Admin
+            </motion.span>
+          </Link>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -1137,6 +1160,7 @@ export default function DashboardClient() {
             navItems={navItems}
             tab={tab}
             switchTab={switchTab}
+            isAdmin={state.user.role === "admin"}
             onOpenHelp={() => setShowHelpDialog(true)}
             theme={theme}
             toggleTheme={toggleTheme}

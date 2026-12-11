@@ -130,15 +130,24 @@ export const recordHeartbeat = internalMutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const workerId = args.workerId.trim() || "vps-1";
     const existing = await ctx.db
       .query("workerHeartbeats")
-      .withIndex("by_worker", (q) => q.eq("workerId", args.workerId))
+      .withIndex("by_worker", (q) => q.eq("workerId", workerId))
       .unique();
 
     if (existing) {
-      await ctx.db.patch(existing._id, { ...args, lastSeenAt: now });
+      await ctx.db.patch(existing._id, {
+        ...args,
+        workerId,
+        lastSeenAt: now,
+      });
     } else {
-      await ctx.db.insert("workerHeartbeats", { ...args, lastSeenAt: now });
+      await ctx.db.insert("workerHeartbeats", {
+        ...args,
+        workerId,
+        lastSeenAt: now,
+      });
     }
     return { ok: true, lastSeenAt: now };
   },

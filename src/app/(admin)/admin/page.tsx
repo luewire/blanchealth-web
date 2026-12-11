@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import {
+  ConfirmAction,
   EmptyState,
   ErrorState,
   StatusTag,
@@ -12,8 +13,18 @@ import {
   formatDuration,
   formatRelativeTime,
 } from "@/components/admin/StateViews";
-import { fetchAdminOverview, type AdminOverview } from "@/lib/adminClient";
-import { buildDemoOverview } from "@/lib/demoAdmin";
+import {
+  fetchAdminOverview,
+  registerAdminWorker,
+  removeAdminWorker,
+  setAdminWorkerEnabled,
+  type AdminOverview,
+} from "@/lib/adminClient";
+import {
+  INITIAL_DEMO_WORKERS,
+  buildDemoOverview,
+  type DemoWorkerRow,
+} from "@/lib/demoAdmin";
 
 export default function AdminOverviewPage() {
   const router = useRouter();
@@ -22,6 +33,19 @@ export default function AdminOverviewPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [demoWorkers, setDemoWorkers] =
+    useState<DemoWorkerRow[]>(INITIAL_DEMO_WORKERS);
+
+  const [showAddWorker, setShowAddWorker] = useState(false);
+  const [workerIdInput, setWorkerIdInput] = useState("");
+  const [memoryLimitMbInput, setMemoryLimitMbInput] = useState("256");
+  const [regionInput, setRegionInput] = useState("");
+  const [notesInput, setNotesInput] = useState("");
+  const [addingWorker, setAddingWorker] = useState(false);
+  const [workerFormErr, setWorkerFormErr] = useState<string | null>(null);
+  const [workerActionMsg, setWorkerActionMsg] = useState<string | null>(null);
+  const [workerActionErr, setWorkerActionErr] = useState<string | null>(null);
+  const [busyWorkerId, setBusyWorkerId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -55,7 +79,7 @@ export default function AdminOverviewPage() {
         });
         return;
       }
-      setData(buildDemoOverview(demoInvites, demoQueue));
+      setData(buildDemoOverview(demoInvites, demoQueue, demoWorkers));
       setLoading(false);
       return;
     }
@@ -72,11 +96,148 @@ export default function AdminOverviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoInvites, demoMode, demoQueue, demoStatePreview, token]);
+  }, [demoInvites, demoMode, demoQueue, demoStatePreview, demoWorkers, token]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  function resetWorkerForm() {
+    setWorkerIdInput("");
+    setMemoryLimitMbInput("256");
+    setRegionInput("");
+    setNotesInput("");
+    setWorkerFormErr(null);
+  }
+
+  async function handleAddWorker(e: FormEvent) {
+    e.preventDefault();
+    setWorkerFormErr(null);
+    setWorkerActionMsg(null);
+    setWorkerActionErr(null);
+
+    const cleanId = workerIdInput.trim();
+    if (!/^[a-zA-Z0-9._-]{2,64}$/.test(cleanId)) {
+      setWorkerFormErr(
+        "Nama worker harus 2–64 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).",
+      );
+      return;
+    }
+
+    const parsedMb = Number(memoryLimitMbInput);
+    if (!Number.isInteger(parsedMb) || parsedMb < 64 || parsedMb > 65536) {
+      setWorkerFormErr("Batas memori harus bilangan bulat antara 64 dan 65536 MB.");
+      return;
+    }
+
+    const cleanRegion = regionInput.trim();
+    const cleanNotes = notesInput.trim();
+
+    setAddingWorker(true);
+    try {
+      if (demoMode) {
+        if (demoWorkers.some((w) => w.workerId === cleanId)) {
+          setWorkerFormErr(`Worker "${cleanId}" sudah terdaftar.`);
+          return;
+        }
+        const nextWorker: DemoWorkerRow = {
+          workerId: cleanId,
+          version: "pending",
+          uptimeSec: 0,
+          queueDepth: 0,
+          memoryBytes: 0,
+          memoryLimitBytes: parsedMb * 1024 * 1024,
+          hasGoogleHealthClientId: false,
+          lastSeenAt: 0,
+          hasHeartbeat: false,
+          enabled: true,
+          region: cleanRegion || null,
+          notes: cleanNotes || null,
+          registeredAt: Date.now(),
+        };
+        setDemoWorkers((prev) => [nextWorker, ...prev]);
+        resetWorkerForm();
+        setShowAddWorker(false);
+        setWorkerActionMsg(`Worker ${cleanId} ditambahkan (mode demo).`);
+        return;
+      }
+
+      if (!token) return;
+      await registerAdminWorker(token, {
+        workerId: cleanId,
+        memoryLimitMb: parsedMb,
+        region: cleanRegion || undefined,
+        notes: cleanNotes || undefined,
+      });
+      resetWorkerForm();
+      setShowAddWorker(false);
+      setWorkerActionMsg(`Worker ${cleanId} berhasil didaftarkan.`);
+      await load();
+    } catch (err) {
+      setWorkerFormErr(
+        err instanceof Error ? err.message : "Gagal menambahkan worker VPS.",
+      );
+    } finally {
+      setAddingWorker(false);
+    }
+  }
+
+  async function handleToggleWorkerEnabled(
+    workerId: string,
+    nextEnabled: boolean,
+  ) {
+    setWorkerActionErr(null);
+    setWorkerActionMsg(null);
+    setBusyWorkerId(workerId);
+    try {
+      if (demoMode) {
+        setDemoWorkers((prev) =>
+          prev.map((w) =>
+            w.workerId === workerId ? { ...w, enabled: nextEnabled } : w,
+          ),
+        );
+        setWorkerActionMsg(
+          `Worker ${workerId} ${nextEnabled ? "diaktifkan" : "dinonaktifkan"} (mode demo).`,
+        );
+        return;
+      }
+      if (!token) return;
+      await setAdminWorkerEnabled(token, workerId, nextEnabled);
+      setWorkerActionMsg(
+        `Worker ${workerId} ${nextEnabled ? "diaktifkan" : "dinonaktifkan"}.`,
+      );
+      await load();
+    } catch (err) {
+      setWorkerActionErr(
+        err instanceof Error ? err.message : "Gagal memperbarui status worker.",
+      );
+    } finally {
+      setBusyWorkerId(null);
+    }
+  }
+
+  async function handleRemoveWorker(workerId: string) {
+    setWorkerActionErr(null);
+    setWorkerActionMsg(null);
+    setBusyWorkerId(workerId);
+    try {
+      if (demoMode) {
+        setDemoWorkers((prev) => prev.filter((w) => w.workerId !== workerId));
+        setWorkerActionMsg(`Worker ${workerId} dihapus (mode demo).`);
+        return;
+      }
+      if (!token) return;
+      await removeAdminWorker(token, workerId);
+      setWorkerActionMsg(`Worker ${workerId} dihapus.`);
+      await load();
+    } catch (err) {
+      setWorkerActionErr(
+        err instanceof Error ? err.message : "Gagal menghapus worker.",
+      );
+    } finally {
+      setBusyWorkerId(null);
+    }
+  }
 
   return (
     <>
@@ -156,19 +317,130 @@ export default function AdminOverviewPage() {
               <div>
                 <h2 id="worker-heading">Heartbeat worker VPS</h2>
                 <p className="page-head__sub">
-                  Batas memori layanan systemd 256 MB.
+                  Daftarkan node VPS baru dan pantau heartbeat, memori, serta status OAuth.
                 </p>
               </div>
-              <Link href="/admin/integrasi" className="app-btn app-btn--ghost">
-                Lihat integrasi
-              </Link>
+              <div className="toolbar__group">
+                <button
+                  type="button"
+                  className="app-btn app-btn--primary"
+                  aria-expanded={showAddWorker}
+                  onClick={() => {
+                    setWorkerActionMsg(null);
+                    setWorkerActionErr(null);
+                    setWorkerFormErr(null);
+                    setShowAddWorker((prev) => !prev);
+                  }}
+                >
+                  {showAddWorker ? "Tutup form" : "Tambah VPS"}
+                </button>
+                <Link href="/admin/integrasi" className="app-btn app-btn--ghost">
+                  Lihat integrasi
+                </Link>
+              </div>
             </div>
+
+            {showAddWorker && (
+              <form
+                className="form-grid"
+                onSubmit={handleAddWorker}
+                aria-label="Tambah VPS worker"
+              >
+                <div className="field">
+                  <label htmlFor="worker-id">Nama worker</label>
+                  <input
+                    id="worker-id"
+                    type="text"
+                    className="app-input"
+                    placeholder="vps-singapore-01"
+                    value={workerIdInput}
+                    onChange={(e) => setWorkerIdInput(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="worker-memory-mb">Batas memori (MB)</label>
+                  <input
+                    id="worker-memory-mb"
+                    type="number"
+                    min={64}
+                    max={65536}
+                    className="app-input"
+                    value={memoryLimitMbInput}
+                    onChange={(e) => setMemoryLimitMbInput(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="worker-region">Region (opsional)</label>
+                  <input
+                    id="worker-region"
+                    type="text"
+                    className="app-input"
+                    placeholder="ap-southeast-1"
+                    value={regionInput}
+                    onChange={(e) => setRegionInput(e.target.value)}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="worker-notes">Catatan (opsional)</label>
+                  <input
+                    id="worker-notes"
+                    type="text"
+                    className="app-input"
+                    placeholder="Worker utama SG"
+                    value={notesInput}
+                    onChange={(e) => setNotesInput(e.target.value)}
+                  />
+                </div>
+
+                <div className="toolbar__group">
+                  <button
+                    type="submit"
+                    className="app-btn app-btn--primary"
+                    disabled={addingWorker}
+                    aria-busy={addingWorker}
+                  >
+                    {addingWorker ? "Menyimpan…" : "Simpan VPS"}
+                  </button>
+                  <button
+                    type="button"
+                    className="app-btn app-btn--ghost"
+                    disabled={addingWorker}
+                    onClick={() => {
+                      resetWorkerForm();
+                      setShowAddWorker(false);
+                    }}
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {(workerFormErr || workerActionErr || workerActionMsg) && (
+              <p
+                className={`help-line ${
+                  workerFormErr || workerActionErr
+                    ? "help-line--error"
+                    : "help-line--success"
+                }`}
+                role="status"
+              >
+                {workerFormErr ?? workerActionErr ?? workerActionMsg}
+              </p>
+            )}
 
             {data.workers.length === 0 ? (
               <EmptyState
                 headingLevel="h3"
                 title="Worker belum mengirim heartbeat"
-                description="Pastikan proses Rust blanchealth berjalan dan memiliki BLANCHEALTH_WORKER_TOKEN."
+                description="Tambahkan worker VPS baru atau pastikan proses Rust blanchealth berjalan dan memiliki BLANCHEALTH_WORKER_TOKEN."
+                actionLabel="Tambah VPS"
+                onAction={() => setShowAddWorker(true)}
               />
             ) : (
               <div className="table-wrap">
@@ -176,30 +448,68 @@ export default function AdminOverviewPage() {
                   <thead>
                     <tr>
                       <th>Worker</th>
+                      <th>Status</th>
                       <th>Versi</th>
                       <th>Uptime</th>
                       <th>Antrean</th>
                       <th>Memori vs batas</th>
                       <th>OAuth Google</th>
                       <th>Terakhir terlihat</th>
+                      <th>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.workers.map((w) => {
                       const mb = Math.round(w.memoryBytes / (1024 * 1024));
-                      const limitMb = Math.round(
-                        w.memoryLimitBytes / (1024 * 1024),
+                      const limitMb = Math.max(
+                        1,
+                        Math.round(w.memoryLimitBytes / (1024 * 1024)),
                       );
-                      const pct = Math.min(
-                        100,
-                        Math.round((w.memoryBytes / w.memoryLimitBytes) * 100),
-                      );
+                      const pct =
+                        w.memoryLimitBytes > 0
+                          ? Math.min(
+                              100,
+                              Math.round(
+                                (w.memoryBytes / w.memoryLimitBytes) * 100,
+                              ),
+                            )
+                          : 0;
+                      const metaSub = [w.region, w.notes]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const isBusy = busyWorkerId === w.workerId;
                       return (
                         <tr key={w.workerId}>
-                          <td data-label="Worker" className="mono-cell">{w.workerId}</td>
-                          <td data-label="Versi" className="mono-cell">{w.version}</td>
-                          <td data-label="Uptime" className="num">{formatDuration(w.uptimeSec)}</td>
-                          <td data-label="Antrean" className="num">{w.queueDepth}</td>
+                          <td data-label="Worker">
+                            <span className="mono-cell">{w.workerId}</span>
+                            {metaSub && (
+                              <span className="cell-sub">{metaSub}</span>
+                            )}
+                          </td>
+                          <td data-label="Status">
+                            {!w.enabled ? (
+                              <span className="status-tag status-tag--error">
+                                Nonaktif
+                              </span>
+                            ) : !w.hasHeartbeat ? (
+                              <span className="status-tag status-tag--warn">
+                                Menunggu heartbeat
+                              </span>
+                            ) : (
+                              <span className="status-tag status-tag--ok">
+                                Aktif
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Versi" className="mono-cell">
+                            {w.hasHeartbeat ? w.version : "—"}
+                          </td>
+                          <td data-label="Uptime" className="num">
+                            {w.hasHeartbeat ? formatDuration(w.uptimeSec) : "—"}
+                          </td>
+                          <td data-label="Antrean" className="num">
+                            {w.hasHeartbeat ? w.queueDepth : "—"}
+                          </td>
                           <td data-label="Memori vs batas">
                             <span className="mem-meter num">
                               <span className="mem-meter__track" aria-hidden="true">
@@ -209,21 +519,52 @@ export default function AdminOverviewPage() {
                                 />
                               </span>
                               <span>
-                                {mb} / {limitMb} MB
+                                {w.hasHeartbeat ? `${mb} / ${limitMb} MB` : `0 / ${limitMb} MB`}
                               </span>
                             </span>
                           </td>
                           <td data-label="OAuth Google">
-                            <StatusTag
-                              status={
-                                w.hasGoogleHealthClientId
-                                  ? "Tersedia"
-                                  : "Belum diisi"
-                              }
-                            />
+                            {w.hasHeartbeat ? (
+                              <StatusTag
+                                status={
+                                  w.hasGoogleHealthClientId
+                                    ? "Tersedia"
+                                    : "Belum diisi"
+                                }
+                              />
+                            ) : (
+                              <span className="cell-sub">Belum ada data</span>
+                            )}
                           </td>
                           <td data-label="Terakhir terlihat" className="num">
-                            {formatRelativeTime(w.lastSeenAt)}
+                            {w.hasHeartbeat
+                              ? formatRelativeTime(w.lastSeenAt)
+                              : "Belum ada heartbeat"}
+                          </td>
+                          <td data-label="Aksi">
+                            <span className="toolbar__group">
+                              <button
+                                type="button"
+                                className="app-btn app-btn--ghost"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleToggleWorkerEnabled(
+                                    w.workerId,
+                                    !w.enabled,
+                                  )
+                                }
+                              >
+                                {w.enabled ? "Nonaktifkan" : "Aktifkan"}
+                              </button>
+                              <ConfirmAction
+                                label="Hapus"
+                                confirmLabel="Yakin hapus"
+                                variant="danger"
+                                onConfirm={() =>
+                                  handleRemoveWorker(w.workerId)
+                                }
+                              />
+                            </span>
                           </td>
                         </tr>
                       );

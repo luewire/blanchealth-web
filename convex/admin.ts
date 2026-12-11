@@ -319,16 +319,28 @@ export const getOverview = query({
         commands: commandCounts,
         connections: connectionCounts,
       },
-      workers: heartbeats.map((h) => ({
-        workerId: h.workerId,
-        version: h.version,
-        uptimeSec: h.uptimeSec,
-        queueDepth: h.queueDepth,
-        memoryBytes: h.memoryBytes,
-        memoryLimitBytes: WORKER_MEMORY_LIMIT_BYTES,
-        hasGoogleHealthClientId: Boolean(h.googleHealthClientId),
-        lastSeenAt: h.lastSeenAt,
-      })),
+      workers: heartbeats
+        .slice()
+        .sort(
+          (a, b) =>
+            (b.lastSeenAt || b.registeredAt || 0) -
+            (a.lastSeenAt || a.registeredAt || 0),
+        )
+        .map((h) => ({
+          workerId: h.workerId,
+          version: h.version,
+          uptimeSec: h.uptimeSec,
+          queueDepth: h.queueDepth,
+          memoryBytes: h.memoryBytes,
+          memoryLimitBytes: h.memoryLimitBytes ?? WORKER_MEMORY_LIMIT_BYTES,
+          hasGoogleHealthClientId: Boolean(h.googleHealthClientId),
+          lastSeenAt: h.lastSeenAt,
+          hasHeartbeat: h.lastSeenAt > 0,
+          enabled: h.enabled ?? true,
+          region: h.region ?? null,
+          notes: h.notes ?? null,
+          registeredAt: h.registeredAt ?? null,
+        })),
       recentFailures: failures.slice(0, 8),
     };
   },
@@ -732,6 +744,107 @@ export const listIntegrations = query({
       secretCounts,
       recentOAuthIssues,
     };
+  },
+});
+
+export const registerWorker = mutation({
+  args: {
+    token: v.string(),
+    workerId: v.string(),
+    memoryLimitMb: v.optional(v.number()),
+    region: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { token, workerId, memoryLimitMb, region, notes }) => {
+    const { user } = await requireAdmin(ctx, token);
+    const normalizedId = workerId.trim();
+    if (!normalizedId || normalizedId.length < 2 || normalizedId.length > 64) {
+      throw new Error("Nama worker harus 2-64 karakter.");
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(normalizedId)) {
+      throw new Error(
+        "Nama worker hanya boleh berisi huruf, angka, titik (.), garis bawah (_), atau tanda hubung (-).",
+      );
+    }
+
+    const existing = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_worker", (q) => q.eq("workerId", normalizedId))
+      .unique();
+    if (existing) {
+      throw new Error(`Worker "${normalizedId}" sudah terdaftar.`);
+    }
+
+    const limitMb = memoryLimitMb ?? 256;
+    if (!Number.isFinite(limitMb) || limitMb < 64 || limitMb > 65536) {
+      throw new Error("Batas memori harus antara 64 MB dan 65536 MB.");
+    }
+    const memoryLimitBytes = Math.round(limitMb * 1024 * 1024);
+    const now = Date.now();
+
+    const id = await ctx.db.insert("workerHeartbeats", {
+      workerId: normalizedId,
+      version: "pending",
+      uptimeSec: 0,
+      queueDepth: 0,
+      memoryBytes: 0,
+      memoryLimitBytes,
+      region: region?.trim().slice(0, 64) || undefined,
+      notes: notes?.trim().slice(0, 200) || undefined,
+      enabled: true,
+      registeredAt: now,
+      registeredBy: user._id,
+      lastSeenAt: 0,
+    });
+
+    return {
+      ok: true,
+      _id: id,
+      workerId: normalizedId,
+      memoryLimitBytes,
+      registeredAt: now,
+    };
+  },
+});
+
+export const setWorkerEnabled = mutation({
+  args: {
+    token: v.string(),
+    workerId: v.string(),
+    enabled: v.boolean(),
+  },
+  handler: async (ctx, { token, workerId, enabled }) => {
+    await requireAdmin(ctx, token);
+    const normalizedId = workerId.trim();
+    const existing = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_worker", (q) => q.eq("workerId", normalizedId))
+      .unique();
+    if (!existing) {
+      throw new Error(`Worker "${normalizedId}" tidak ditemukan.`);
+    }
+    await ctx.db.patch(existing._id, { enabled });
+    return { ok: true, workerId: normalizedId, enabled };
+  },
+});
+
+export const removeWorker = mutation({
+  args: {
+    token: v.string(),
+    workerId: v.string(),
+  },
+  handler: async (ctx, { token, workerId }) => {
+    await requireAdmin(ctx, token);
+    const normalizedId = workerId.trim();
+    const existing = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_worker", (q) => q.eq("workerId", normalizedId))
+      .unique();
+    if (!existing) {
+      throw new Error(`Worker "${normalizedId}" tidak ditemukan.`);
+    }
+    await ctx.db.delete(existing._id);
+    return { ok: true, workerId: normalizedId };
   },
 });
 

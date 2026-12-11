@@ -47,6 +47,11 @@ export interface AdminOverview {
     memoryLimitBytes: number;
     hasGoogleHealthClientId: boolean;
     lastSeenAt: number;
+    hasHeartbeat: boolean;
+    enabled: boolean;
+    region: string | null;
+    notes: string | null;
+    registeredAt: number | null;
   }>;
   recentFailures: Array<{
     id: string;
@@ -223,5 +228,54 @@ export async function fetchAdminIntegrations(
   return client.query(anyApi.admin.listIntegrations, {
     token,
     state: state && state !== "all" ? state : undefined,
+  });
+}
+
+export async function registerAdminWorker(
+  token: string,
+  input: {
+    workerId: string;
+    memoryLimitMb?: number;
+    region?: string;
+    notes?: string;
+  },
+): Promise<{
+  ok: true;
+  _id: string;
+  workerId: string;
+  memoryLimitBytes: number;
+  registeredAt: number;
+}> {
+  const client = getConvexClient();
+  return client.mutation(anyApi.admin.registerWorker, {
+    token,
+    workerId: input.workerId,
+    memoryLimitMb: input.memoryLimitMb,
+    region: input.region || undefined,
+    notes: input.notes || undefined,
+  });
+}
+
+export async function setAdminWorkerEnabled(
+  token: string,
+  workerId: string,
+  enabled: boolean,
+): Promise<{ ok: true; workerId: string; enabled: boolean }> {
+  const client = getConvexClient();
+  return client.mutation(anyApi.admin.setWorkerEnabled, {
+    token,
+    workerId,
+    enabled,
+  });
+}
+
+export async function removeAdminWorker(
+  token: string,
+  workerId: string,
+): Promise<{ ok: true; workerId: string }> {
+  const client = getConvexClient();
+  return client.mutation(anyApi.admin.removeWorker, {
+    token,
+    workerId,
   });
 }
