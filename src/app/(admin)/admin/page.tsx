@@ -17,24 +17,24 @@ import {
   fetchAdminOverview,
   registerAdminWorker,
   removeAdminWorker,
+  rotateAdminWorkerToken,
   setAdminWorkerEnabled,
   type AdminOverview,
 } from "@/lib/adminClient";
-import {
-  INITIAL_DEMO_WORKERS,
-  buildDemoOverview,
-  type DemoWorkerRow,
-} from "@/lib/demoAdmin";
+
+interface WorkerSetupCredential {
+  workerId: string;
+  workerToken: string;
+  tokenPrefix: string;
+  mode: "registered" | "rotated";
+}
 
 export default function AdminOverviewPage() {
   const router = useRouter();
-  const { token, demoMode, demoStatePreview, demoInvites, demoQueue } =
-    useAdmin();
+  const { token } = useAdmin();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [demoWorkers, setDemoWorkers] =
-    useState<DemoWorkerRow[]>(INITIAL_DEMO_WORKERS);
 
   const [showAddWorker, setShowAddWorker] = useState(false);
   const [workerIdInput, setWorkerIdInput] = useState("");
@@ -46,44 +46,15 @@ export default function AdminOverviewPage() {
   const [workerActionMsg, setWorkerActionMsg] = useState<string | null>(null);
   const [workerActionErr, setWorkerActionErr] = useState<string | null>(null);
   const [busyWorkerId, setBusyWorkerId] = useState<string | null>(null);
+  const [workerSetup, setWorkerSetup] = useState<WorkerSetupCredential | null>(
+    null,
+  );
+  const [copiedKey, setCopiedKey] = useState<
+    "token" | "env" | "restart" | null
+  >(null);
 
   const load = useCallback(async () => {
     setError(null);
-    if (demoMode) {
-      if (demoStatePreview === "loading") {
-        setLoading(true);
-        return;
-      }
-      if (demoStatePreview === "error") {
-        setLoading(false);
-        setError("Tidak dapat terhubung ke endpoint Convex untuk ringkasan operasional.");
-        return;
-      }
-      if (demoStatePreview === "empty") {
-        setLoading(false);
-        setData({
-          admin: { displayName: "Operator Contoh", externalAuthId: "demo_admin_01" },
-          todayLocalDate: "2026-12-07",
-          counts: {
-            totalUsers: 0,
-            adminUsers: 0,
-            activeTodayUsers: 0,
-            pendingQueue: 0,
-            deadLetterAndFailed: 0,
-            invites: { pending: 0, accepted: 0, revoked: 0 },
-            commands: { pending: 0, claimed: 0, succeeded: 0, failed: 0, expired: 0 },
-            connections: { connected: 0, error: 0, waiting: 0, disconnected: 0 },
-          },
-          workers: [],
-          recentFailures: [],
-        });
-        return;
-      }
-      setData(buildDemoOverview(demoInvites, demoQueue, demoWorkers));
-      setLoading(false);
-      return;
-    }
-
     if (!token) return;
     setLoading(true);
     try {
@@ -96,7 +67,7 @@ export default function AdminOverviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoInvites, demoMode, demoQueue, demoStatePreview, demoWorkers, token]);
+  }, [token]);
 
   useEffect(() => {
     void load();
@@ -108,6 +79,21 @@ export default function AdminOverviewPage() {
     setRegionInput("");
     setNotesInput("");
     setWorkerFormErr(null);
+  }
+
+  async function copySetupText(
+    key: "token" | "env" | "restart",
+    text: string,
+  ) {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 2000);
+    } catch {
+      // ignore clipboard errors when permission is unavailable
+    }
   }
 
   async function handleAddWorker(e: FormEvent) {
@@ -135,35 +121,8 @@ export default function AdminOverviewPage() {
 
     setAddingWorker(true);
     try {
-      if (demoMode) {
-        if (demoWorkers.some((w) => w.workerId === cleanId)) {
-          setWorkerFormErr(`Worker "${cleanId}" sudah terdaftar.`);
-          return;
-        }
-        const nextWorker: DemoWorkerRow = {
-          workerId: cleanId,
-          version: "pending",
-          uptimeSec: 0,
-          queueDepth: 0,
-          memoryBytes: 0,
-          memoryLimitBytes: parsedMb * 1024 * 1024,
-          hasGoogleHealthClientId: false,
-          lastSeenAt: 0,
-          hasHeartbeat: false,
-          enabled: true,
-          region: cleanRegion || null,
-          notes: cleanNotes || null,
-          registeredAt: Date.now(),
-        };
-        setDemoWorkers((prev) => [nextWorker, ...prev]);
-        resetWorkerForm();
-        setShowAddWorker(false);
-        setWorkerActionMsg(`Worker ${cleanId} ditambahkan (mode demo).`);
-        return;
-      }
-
       if (!token) return;
-      await registerAdminWorker(token, {
+      const res = await registerAdminWorker(token, {
         workerId: cleanId,
         memoryLimitMb: parsedMb,
         region: cleanRegion || undefined,
@@ -171,6 +130,13 @@ export default function AdminOverviewPage() {
       });
       resetWorkerForm();
       setShowAddWorker(false);
+      setWorkerSetup({
+        workerId: res.workerId,
+        workerToken: res.workerToken,
+        tokenPrefix: res.tokenPrefix,
+        mode: "registered",
+      });
+      setCopiedKey(null);
       setWorkerActionMsg(`Worker ${cleanId} berhasil didaftarkan.`);
       await load();
     } catch (err) {
@@ -190,17 +156,6 @@ export default function AdminOverviewPage() {
     setWorkerActionMsg(null);
     setBusyWorkerId(workerId);
     try {
-      if (demoMode) {
-        setDemoWorkers((prev) =>
-          prev.map((w) =>
-            w.workerId === workerId ? { ...w, enabled: nextEnabled } : w,
-          ),
-        );
-        setWorkerActionMsg(
-          `Worker ${workerId} ${nextEnabled ? "diaktifkan" : "dinonaktifkan"} (mode demo).`,
-        );
-        return;
-      }
       if (!token) return;
       await setAdminWorkerEnabled(token, workerId, nextEnabled);
       setWorkerActionMsg(
@@ -216,18 +171,39 @@ export default function AdminOverviewPage() {
     }
   }
 
+  async function handleRotateWorkerToken(workerId: string) {
+    setWorkerActionErr(null);
+    setWorkerActionMsg(null);
+    setBusyWorkerId(workerId);
+    try {
+      if (!token) return;
+      const res = await rotateAdminWorkerToken(token, workerId);
+      setWorkerSetup({
+        workerId: res.workerId,
+        workerToken: res.workerToken,
+        tokenPrefix: res.tokenPrefix,
+        mode: "rotated",
+      });
+      setCopiedKey(null);
+      setWorkerActionMsg(`Token worker ${workerId} berhasil dirotasi.`);
+      await load();
+    } catch (err) {
+      setWorkerActionErr(
+        err instanceof Error ? err.message : "Gagal merotasi token worker.",
+      );
+    } finally {
+      setBusyWorkerId(null);
+    }
+  }
+
   async function handleRemoveWorker(workerId: string) {
     setWorkerActionErr(null);
     setWorkerActionMsg(null);
     setBusyWorkerId(workerId);
     try {
-      if (demoMode) {
-        setDemoWorkers((prev) => prev.filter((w) => w.workerId !== workerId));
-        setWorkerActionMsg(`Worker ${workerId} dihapus (mode demo).`);
-        return;
-      }
       if (!token) return;
       await removeAdminWorker(token, workerId);
+      setWorkerSetup((prev) => (prev?.workerId === workerId ? null : prev));
       setWorkerActionMsg(`Worker ${workerId} dihapus.`);
       await load();
     } catch (err) {
@@ -434,6 +410,118 @@ export default function AdminOverviewPage() {
               </p>
             )}
 
+            {workerSetup && (() => {
+              const convexSiteUrl =
+                process.env.NEXT_PUBLIC_CONVEX_URL?.replace(
+                  ".convex.cloud",
+                  ".convex.site",
+                ) || "https://<deployment>.convex.site";
+              const envSnippet = [
+                `CONVEX_SITE_URL=${convexSiteUrl}`,
+                `BLANCHEALTH_WORKER_ID=${workerSetup.workerId}`,
+                `BLANCHEALTH_WORKER_TOKEN=${workerSetup.workerToken}`,
+              ].join("\n");
+              const restartCmd = "sudo systemctl restart blanchealth-worker";
+
+              return (
+                <div
+                  className="admin-well"
+                  style={{ background: "var(--color-paper)" }}
+                  role="region"
+                  aria-label="Setup Integrasi VPS"
+                >
+                  <div className="toolbar">
+                    <div>
+                      <h3>Setup Integrasi VPS</h3>
+                      <p className="help-line">
+                        {workerSetup.mode === "registered"
+                          ? "Worker baru terdaftar."
+                          : "Token worker berhasil dirotasi."}{" "}
+                        <strong>BLANCHEALTH_WORKER_TOKEN</strong> hanya
+                        ditampilkan sekali — simpan sekarang sebelum menutup
+                        panel ini.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="app-btn app-btn--ghost"
+                      onClick={() => setWorkerSetup(null)}
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  <div className="toolbar">
+                    <div>
+                      <div className="help-line">BLANCHEALTH_WORKER_ID</div>
+                      <code className="mono-cell">{workerSetup.workerId}</code>
+                    </div>
+                    <div>
+                      <div className="help-line">BLANCHEALTH_WORKER_TOKEN</div>
+                      <code className="mono-cell">
+                        {workerSetup.workerToken}
+                      </code>
+                    </div>
+                    <button
+                      type="button"
+                      className="app-btn app-btn--secondary"
+                      onClick={() =>
+                        void copySetupText("token", workerSetup.workerToken)
+                      }
+                    >
+                      {copiedKey === "token" ? "Tersalin" : "Salin Token"}
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="toolbar">
+                      <span className="help-line">
+                        Tambahkan ke <code>/etc/blanchealth/blanchealth.env</code>:
+                      </span>
+                      <button
+                        type="button"
+                        className="app-btn app-btn--secondary"
+                        onClick={() => void copySetupText("env", envSnippet)}
+                      >
+                        {copiedKey === "env" ? "Tersalin" : "Salin .env"}
+                      </button>
+                    </div>
+                    <pre
+                      className="mono-cell"
+                      style={{
+                        margin: "var(--space-xs) 0 0",
+                        padding: "var(--space-sm)",
+                        background: "var(--color-paper-2)",
+                        border: "var(--rule-hair) solid var(--color-rule)",
+                        borderRadius: "var(--radius-well)",
+                        overflowX: "auto",
+                      }}
+                    >
+                      {envSnippet}
+                    </pre>
+                  </div>
+
+                  <div className="toolbar">
+                    <div>
+                      <div className="help-line">
+                        Lalu restart service worker di VPS:
+                      </div>
+                      <code className="mono-cell">{restartCmd}</code>
+                    </div>
+                    <button
+                      type="button"
+                      className="app-btn app-btn--secondary"
+                      onClick={() =>
+                        void copySetupText("restart", restartCmd)
+                      }
+                    >
+                      {copiedKey === "restart" ? "Tersalin" : "Salin perintah"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {data.workers.length === 0 ? (
               <EmptyState
                 headingLevel="h3"
@@ -449,6 +537,7 @@ export default function AdminOverviewPage() {
                     <tr>
                       <th>Worker</th>
                       <th>Status</th>
+                      <th>Token</th>
                       <th>Versi</th>
                       <th>Uptime</th>
                       <th>Antrean</th>
@@ -499,6 +588,15 @@ export default function AdminOverviewPage() {
                               <span className="status-tag status-tag--ok">
                                 Aktif
                               </span>
+                            )}
+                          </td>
+                          <td data-label="Token">
+                            {w.hasToken ? (
+                              <span className="status-tag status-tag--ok">
+                                Token khusus ({w.tokenPrefix ?? "bhw_"}…)
+                              </span>
+                            ) : (
+                              <span className="status-tag">Token global</span>
                             )}
                           </td>
                           <td data-label="Versi" className="mono-cell">
@@ -556,6 +654,13 @@ export default function AdminOverviewPage() {
                               >
                                 {w.enabled ? "Nonaktifkan" : "Aktifkan"}
                               </button>
+                              <ConfirmAction
+                                label="Rotasi Token"
+                                confirmLabel="Yakin rotasi"
+                                onConfirm={() =>
+                                  handleRotateWorkerToken(w.workerId)
+                                }
+                              />
                               <ConfirmAction
                                 label="Hapus"
                                 confirmLabel="Yakin hapus"

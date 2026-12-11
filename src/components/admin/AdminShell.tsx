@@ -17,7 +17,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/kiln/ThemeToggle";
 import { Sidebar, SidebarBody, useSidebar } from "@/components/ui/sidebar";
-import { useAdmin, type DemoStatePreview } from "./AdminProvider";
+import { useAdmin } from "./AdminProvider";
 import { TableSkeleton } from "./StateViews";
 
 const NAV_ITEMS = [
@@ -29,7 +29,7 @@ const NAV_ITEMS = [
 ];
 
 function AdminGate() {
-  const { loginWithCode, enterDemo } = useAdmin();
+  const { loginWithCode } = useAdmin();
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,13 +108,6 @@ function AdminGate() {
               aria-busy={submitting}
             >
               {submitting ? "Memeriksa…" : "Masuk Admin"}
-            </button>
-            <button
-              type="button"
-              className="app-btn app-btn--secondary"
-              onClick={enterDemo}
-            >
-              Buka Pratinjau Demo
             </button>
             <Link href="/" className="app-btn app-btn--ghost">
               Ke Beranda
@@ -296,15 +289,7 @@ function AdminSidebarContent({
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const {
-    ready,
-    token,
-    demoMode,
-    adminInfo,
-    demoStatePreview,
-    setDemoStatePreview,
-    logout,
-  } = useAdmin();
+  const { ready, token, adminInfo, logout } = useAdmin();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -316,7 +301,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!token && !demoMode) {
+  if (!token) {
     return <AdminGate />;
   }
 
@@ -336,35 +321,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="flex-1 min-w-0">
         <main id="main" className="container admin-main">
-        {demoMode && (
-          <div className="demo-strip" role="status">
-            <span>
-              Mode pratinjau demo aktif dengan data contoh operasional.
-            </span>
-            <div className="demo-strip__controls">
-              <span className="help-line">Keadaan layar:</span>
-              {(["live", "loading", "empty", "error"] as DemoStatePreview[]).map(
-                (st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    className={`app-btn ${demoStatePreview === st ? "app-btn--primary" : "app-btn--ghost"}`}
-                    onClick={() => setDemoStatePreview(st)}
-                  >
-                    {st === "live"
-                      ? "Penuh"
-                      : st === "loading"
-                        ? "Memuat"
-                        : st === "empty"
-                          ? "Kosong"
-                          : "Galat"}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>
-        )}
-        {children}
+          {children}
         </main>
       </div>
     </div>

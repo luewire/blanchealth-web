@@ -26,6 +26,16 @@ function generateRandomToken(): string {
   return bytesToHex(bytes);
 }
 
+function generateWorkerToken(): { workerToken: string; tokenPrefix: string } {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const workerToken = `bhw_${bytesToHex(bytes)}`;
+  return {
+    workerToken,
+    tokenPrefix: workerToken.slice(0, 12),
+  };
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const encoded = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", encoded);
@@ -337,6 +347,8 @@ export const getOverview = query({
           lastSeenAt: h.lastSeenAt,
           hasHeartbeat: h.lastSeenAt > 0,
           enabled: h.enabled ?? true,
+          hasToken: Boolean(h.tokenHash),
+          tokenPrefix: h.tokenPrefix ?? null,
           region: h.region ?? null,
           notes: h.notes ?? null,
           registeredAt: h.registeredAt ?? null,
@@ -781,6 +793,8 @@ export const registerWorker = mutation({
     }
     const memoryLimitBytes = Math.round(limitMb * 1024 * 1024);
     const now = Date.now();
+    const { workerToken, tokenPrefix } = generateWorkerToken();
+    const tokenHash = await sha256Hex(workerToken);
 
     const id = await ctx.db.insert("workerHeartbeats", {
       workerId: normalizedId,
@@ -792,6 +806,8 @@ export const registerWorker = mutation({
       region: region?.trim().slice(0, 64) || undefined,
       notes: notes?.trim().slice(0, 200) || undefined,
       enabled: true,
+      tokenHash,
+      tokenPrefix,
       registeredAt: now,
       registeredBy: user._id,
       lastSeenAt: 0,
@@ -803,6 +819,40 @@ export const registerWorker = mutation({
       workerId: normalizedId,
       memoryLimitBytes,
       registeredAt: now,
+      workerToken,
+      tokenPrefix,
+    };
+  },
+});
+
+export const rotateWorkerToken = mutation({
+  args: {
+    token: v.string(),
+    workerId: v.string(),
+  },
+  handler: async (ctx, { token, workerId }) => {
+    await requireAdmin(ctx, token);
+    const normalizedId = workerId.trim();
+    const existing = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_worker", (q) => q.eq("workerId", normalizedId))
+      .unique();
+    if (!existing) {
+      throw new Error(`Worker "${normalizedId}" tidak ditemukan.`);
+    }
+
+    const { workerToken, tokenPrefix } = generateWorkerToken();
+    const tokenHash = await sha256Hex(workerToken);
+    await ctx.db.patch(existing._id, {
+      tokenHash,
+      tokenPrefix,
+    });
+
+    return {
+      ok: true,
+      workerId: normalizedId,
+      workerToken,
+      tokenPrefix,
     };
   },
 });

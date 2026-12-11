@@ -2,7 +2,6 @@ import { anyApi } from "convex/server";
 import { getConvexClient } from "./convexClient";
 
 export const ADMIN_TOKEN_KEY = "blanchealth_admin_token";
-export const ADMIN_DEMO_KEY = "blanchealth_admin_demo";
 export const ADMIN_INFO_KEY = "blanchealth_admin_info";
 
 export interface AdminIdentity {
@@ -52,6 +51,8 @@ export interface AdminOverview {
     region: string | null;
     notes: string | null;
     registeredAt: number | null;
+    hasToken: boolean;
+    tokenPrefix: string | null;
   }>;
   recentFailures: Array<{
     id: string;
@@ -245,6 +246,8 @@ export async function registerAdminWorker(
   workerId: string;
   memoryLimitBytes: number;
   registeredAt: number;
+  workerToken: string;
+  tokenPrefix: string;
 }> {
   const client = getConvexClient();
   return client.mutation(anyApi.admin.registerWorker, {
@@ -253,6 +256,22 @@ export async function registerAdminWorker(
     memoryLimitMb: input.memoryLimitMb,
     region: input.region || undefined,
     notes: input.notes || undefined,
+  });
+}
+
+export async function rotateAdminWorkerToken(
+  token: string,
+  workerId: string,
+): Promise<{
+  ok: true;
+  workerId: string;
+  workerToken: string;
+  tokenPrefix: string;
+}> {
+  const client = getConvexClient();
+  return client.mutation(anyApi.admin.rotateWorkerToken, {
+    token,
+    workerId,
   });
 }
 

@@ -201,27 +201,6 @@
   gap: var(--space-xl);
 }
 
-/* Demo Notice Strip */
-.demo-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border-left: 2px solid var(--color-accent);
-  background: var(--color-paper-2);
-  font-size: var(--text-sm);
-  color: var(--color-ink-2);
-}
-
-.demo-strip__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  align-items: center;
-}
-
 /* App Controls (36px visual, 44px hit target) */
 .app-btn,
 .kiln-theme-btn,

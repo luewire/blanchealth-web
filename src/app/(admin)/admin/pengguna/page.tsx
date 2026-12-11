@@ -11,7 +11,6 @@ import {
   formatRelativeTime,
 } from "@/components/admin/StateViews";
 import { fetchAdminUsers, type AdminUserRow } from "@/lib/adminClient";
-import { DEMO_USERS } from "@/lib/demoAdmin";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +24,7 @@ type HealthFilter = "all" | "connected" | "error" | "invalid_key";
 function UsersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, demoMode, demoStatePreview } = useAdmin();
+  const { token } = useAdmin();
 
   const initialQ = searchParams.get("q") ?? "";
   const rawRole = searchParams.get("role");
@@ -53,36 +52,6 @@ function UsersContent() {
 
   const load = useCallback(async () => {
     setError(null);
-    if (demoMode) {
-      if (demoStatePreview === "loading") {
-        setLoading(true);
-        return;
-      }
-      if (demoStatePreview === "error") {
-        setLoading(false);
-        setError("Gagal mengambil daftar pengguna dari Convex.");
-        return;
-      }
-      if (demoStatePreview === "empty") {
-        setLoading(false);
-        setItems([]);
-        return;
-      }
-      const q = initialQ.trim().toLowerCase();
-      const filtered = DEMO_USERS.filter((u) => {
-        if (role !== "all" && u.role !== role) return false;
-        if (!q) return true;
-        return (
-          u.displayName.toLowerCase().includes(q) ||
-          u.externalAuthId.toLowerCase().includes(q) ||
-          u.primaryChannel.toLowerCase().includes(q)
-        );
-      });
-      setItems(filtered);
-      setLoading(false);
-      return;
-    }
-
     if (!token) return;
     setLoading(true);
     try {
@@ -95,7 +64,7 @@ function UsersContent() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, demoStatePreview, initialQ, role, token]);
+  }, [initialQ, role, token]);
 
   useEffect(() => {
     void load();

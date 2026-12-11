@@ -23,8 +23,7 @@ type InviteStatusFilter = "all" | "pending" | "accepted" | "revoked";
 function InvitesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, demoMode, demoStatePreview, demoInvites, setDemoInvites } =
-    useAdmin();
+  const { token } = useAdmin();
 
   const rawStatus = searchParams.get("status");
   const statusFilter: InviteStatusFilter =
@@ -56,30 +55,6 @@ function InvitesContent() {
 
   const load = useCallback(async () => {
     setError(null);
-    if (demoMode) {
-      if (demoStatePreview === "loading") {
-        setLoading(true);
-        return;
-      }
-      if (demoStatePreview === "error") {
-        setLoading(false);
-        setError("Gagal membaca daftar undangan dari Convex.");
-        return;
-      }
-      if (demoStatePreview === "empty") {
-        setLoading(false);
-        setItems([]);
-        return;
-      }
-      setItems(
-        demoInvites.filter(
-          (i) => statusFilter === "all" || i.status === statusFilter,
-        ),
-      );
-      setLoading(false);
-      return;
-    }
-
     if (!token) return;
     setLoading(true);
     try {
@@ -92,7 +67,7 @@ function InvitesContent() {
     } finally {
       setLoading(false);
     }
-  }, [demoInvites, demoMode, demoStatePreview, statusFilter, token]);
+  }, [statusFilter, token]);
 
   useEffect(() => {
     void load();
@@ -104,26 +79,6 @@ function InvitesContent() {
     setCreateErr(null);
     setCreating(true);
     try {
-      if (demoMode) {
-        const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
-        const code = `BH-${suffix}`;
-        const nextRow: AdminInviteRow = {
-          _id: `inv_${Date.now()}`,
-          code,
-          channel,
-          externalId: externalId.trim() || null,
-          email: email.trim() || null,
-          status: "pending",
-          acceptedBy: null,
-          createdAt: Date.now(),
-        };
-        setDemoInvites((prev) => [nextRow, ...prev]);
-        setExternalId("");
-        setEmail("");
-        setCreateMsg(`Kode undangan dibuat (demo): ${code}`);
-        return;
-      }
-
       if (!token) return;
       const res = await createAdminInvite(token, {
         channel,
@@ -145,14 +100,6 @@ function InvitesContent() {
 
   async function handleRevoke(inviteId: string) {
     setActionErr(null);
-    if (demoMode) {
-      setDemoInvites((prev) =>
-        prev.map((inv) =>
-          inv._id === inviteId ? { ...inv, status: "revoked" } : inv,
-        ),
-      );
-      return;
-    }
     if (!token) return;
     try {
       await revokeAdminInvite(token, inviteId);

@@ -14,14 +14,13 @@ import {
   fetchAdminIntegrations,
   type AdminIntegrationsData,
 } from "@/lib/adminClient";
-import { DEMO_INTEGRATIONS } from "@/lib/demoAdmin";
 
 const STATE_OPTIONS = ["all", "connected", "error", "timeout", "waiting", "disconnected"];
 
 function IntegrationsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, demoMode, demoStatePreview } = useAdmin();
+  const { token } = useAdmin();
 
   const rawState = searchParams.get("state") ?? "all";
   const stateFilter = STATE_OPTIONS.includes(rawState) ? rawState : "all";
@@ -38,36 +37,6 @@ function IntegrationsContent() {
 
   const load = useCallback(async () => {
     setError(null);
-    if (demoMode) {
-      if (demoStatePreview === "loading") {
-        setLoading(true);
-        return;
-      }
-      if (demoStatePreview === "error") {
-        setLoading(false);
-        setError("Gagal membaca status koneksi provider dari Convex.");
-        return;
-      }
-      if (demoStatePreview === "empty") {
-        setLoading(false);
-        setData({
-          connections: [],
-          secretCounts: { valid: 0, invalid: 0, pending: 0 },
-          recentOAuthIssues: [],
-        });
-        return;
-      }
-      setData({
-        connections: DEMO_INTEGRATIONS.connections.filter(
-          (c) => stateFilter === "all" || c.state === stateFilter,
-        ),
-        secretCounts: DEMO_INTEGRATIONS.secretCounts,
-        recentOAuthIssues: DEMO_INTEGRATIONS.recentOAuthIssues,
-      });
-      setLoading(false);
-      return;
-    }
-
     if (!token) return;
     setLoading(true);
     try {
@@ -80,7 +49,7 @@ function IntegrationsContent() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, demoStatePreview, stateFilter, token]);
+  }, [stateFilter, token]);
 
   useEffect(() => {
     void load();

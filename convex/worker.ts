@@ -14,10 +14,80 @@ export const ALLOWED_COMMAND_TYPES = new Set([
   "log_weight",
 ]);
 
+function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export const lookupWorkerAuth = internalQuery({
+  args: {
+    workerId: v.optional(v.string()),
+    tokenHash: v.string(),
+  },
+  handler: async (ctx, { workerId, tokenHash }) => {
+    const normalizedId = workerId?.trim();
+    if (normalizedId) {
+      const worker = await ctx.db
+        .query("workerHeartbeats")
+        .withIndex("by_worker", (q) => q.eq("workerId", normalizedId))
+        .unique();
+
+      if (worker?.tokenHash) {
+        return {
+          mode: "per_worker" as const,
+          workerId: worker.workerId,
+          enabled: worker.enabled ?? true,
+          tokenMatches: constantTimeEqualHex(tokenHash, worker.tokenHash),
+        };
+      }
+
+      return {
+        mode: "legacy_global" as const,
+        workerId: worker?.workerId ?? normalizedId,
+        enabled: worker ? (worker.enabled ?? true) : true,
+        tokenMatches: false,
+      };
+    }
+
+    const byToken = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
+      .unique();
+
+    if (byToken?.tokenHash) {
+      return {
+        mode: "per_worker" as const,
+        workerId: byToken.workerId,
+        enabled: byToken.enabled ?? true,
+        tokenMatches: constantTimeEqualHex(tokenHash, byToken.tokenHash),
+      };
+    }
+
+    return {
+      mode: "legacy_global" as const,
+      workerId: undefined,
+      enabled: true,
+      tokenMatches: false,
+    };
+  },
+});
+
 export const claimCommand = internalMutation({
   args: { workerId: v.string() },
   handler: async (ctx, { workerId }) => {
     const now = Date.now();
+    const normalizedWorkerId = workerId.trim() || "vps-1";
+    const worker = await ctx.db
+      .query("workerHeartbeats")
+      .withIndex("by_worker", (q) => q.eq("workerId", normalizedWorkerId))
+      .unique();
+    if (worker && worker.enabled === false) {
+      return null;
+    }
 
     const pendingList = await ctx.db
       .query("commands")
@@ -137,6 +207,13 @@ export const recordHeartbeat = internalMutation({
       .unique();
 
     if (existing) {
+      if (existing.enabled === false) {
+        return {
+          ok: false,
+          error: "worker_disabled",
+          lastSeenAt: existing.lastSeenAt,
+        };
+      }
       await ctx.db.patch(existing._id, {
         ...args,
         workerId,

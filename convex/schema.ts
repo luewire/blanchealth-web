@@ -290,8 +290,12 @@ export default defineSchema({
     region: v.optional(v.string()),
     notes: v.optional(v.string()),
     enabled: v.optional(v.boolean()),
+    tokenHash: v.optional(v.string()),
+    tokenPrefix: v.optional(v.string()),
     registeredAt: v.optional(v.number()),
     registeredBy: v.optional(v.id("users")),
     lastSeenAt: v.number(),
-  }).index("by_worker", ["workerId"]),
+  })
+    .index("by_worker", ["workerId"])
+    .index("by_token_hash", ["tokenHash"]),
 });

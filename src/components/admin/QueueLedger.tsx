@@ -37,8 +37,7 @@ function isRetryable(status: string) {
 export function QueueLedger() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, demoMode, demoStatePreview, demoQueue, setDemoQueue } =
-    useAdmin();
+  const { token } = useAdmin();
 
   const rawSource = searchParams.get("source") as QueueSource | null;
   const source: QueueSource =
@@ -64,29 +63,6 @@ export function QueueLedger() {
 
   const load = useCallback(async () => {
     setError(null);
-    if (demoMode) {
-      if (demoStatePreview === "loading") {
-        setLoading(true);
-        return;
-      }
-      if (demoStatePreview === "error") {
-        setLoading(false);
-        setError("Koneksi worker atau Convex gagal saat menarik daftar antrean.");
-        return;
-      }
-      if (demoStatePreview === "empty") {
-        setLoading(false);
-        setRows([]);
-        return;
-      }
-      const list = demoQueue[source].filter(
-        (item) => status === "all" || item.status === status,
-      );
-      setRows(list);
-      setLoading(false);
-      return;
-    }
-
     if (!token) return;
     setLoading(true);
     try {
@@ -99,7 +75,7 @@ export function QueueLedger() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, demoQueue, demoStatePreview, source, status, token]);
+  }, [source, status, token]);
 
   useEffect(() => {
     void load();
@@ -108,24 +84,6 @@ export function QueueLedger() {
   async function handleRetry(item: QueueItemRow) {
     setFeedback(null);
     setActionError(null);
-    if (demoMode) {
-      setDemoQueue((prev) => ({
-        ...prev,
-        [item.source]: prev[item.source].map((row) =>
-          row._id === item._id
-            ? {
-                ...row,
-                status: "pending",
-                attempts: 0,
-                error: null,
-                updatedAt: Date.now(),
-              }
-            : row,
-        ),
-      }));
-      setFeedback(`Item ${item.kind} dikembalikan ke status pending (demo).`);
-      return;
-    }
     if (!token) return;
     try {
       await retryAdminQueueItem(token, item.source, item._id);
