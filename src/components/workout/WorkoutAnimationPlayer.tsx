@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, RotateCcw, SkipForward, Sparkles, Timer } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
@@ -106,8 +106,9 @@ export function WorkoutAnimationPlayer({
   timerSteps,
   waterBonusMl,
 }: WorkoutAnimationPlayerProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [stepIdx, setStepIdx] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(!prefersReducedMotion);
   const [manualFrame, setManualFrame] = useState<1 | 2 | 3 | null>(null);
   const isRunCore =
     Boolean(runSegments && runSegments.length > 0) &&
@@ -168,7 +169,7 @@ export function WorkoutAnimationPlayer({
   );
 
   useEffect(() => {
-    if (!playing || manualFrame !== null) return;
+    if (prefersReducedMotion || !playing || manualFrame !== null) return;
     const ms = durations[stepIdx % 4];
     const timer = window.setTimeout(() => {
       setStepIdx((prev) => (prev + 1) % FRAME_SEQUENCE.length);
@@ -203,7 +204,7 @@ export function WorkoutAnimationPlayer({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {move.phaseLabel && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+              <Badge variant="outline" className="text-xs px-1.5 py-0">
                 {move.phaseLabel}
               </Badge>
             )}
@@ -211,14 +212,14 @@ export function WorkoutAnimationPlayer({
               {move.name}
             </span>
           </div>
-          <p className="text-[11px] text-muted font-mono bh-num">
+          <p className="text-xs text-muted font-mono bh-num">
             {move.sets} × {move.reps} · {move.rir} · Tempo {move.tempo}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5">
           {hasGif && (!isRunCore || runView === "form") && (
-            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
+            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setVisualStyle("gif")}
@@ -245,7 +246,7 @@ export function WorkoutAnimationPlayer({
           )}
 
           {runSegments && runSegments.length > 0 && isRunCore && (
-            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
+            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setRunView("pace")}
@@ -301,7 +302,7 @@ export function WorkoutAnimationPlayer({
               <Timer size={14} className="text-accent" />
               Tahap {timerIdx + 1}/{timerSteps.length}
             </span>
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-xs">
               {timerSteps[timerIdx]?.phase === "work"
                 ? "Fase Kerja"
                 : timerSteps[timerIdx]?.phase === "rest"
@@ -319,7 +320,7 @@ export function WorkoutAnimationPlayer({
             <div className="bh-figure text-4xl text-accent">
               {formatMmSs(timerRemainingSec)}
             </div>
-            <p className="text-[11px] text-muted">
+            <p className="text-xs text-muted">
               {timerSteps[timerIdx]?.cue}
             </p>
           </div>
@@ -364,7 +365,7 @@ export function WorkoutAnimationPlayer({
         </div>
       ) : runView === "pace" && runSegments && runSegments.length > 0 ? (
         <div className="space-y-3 rounded-well border border-rule bg-paper-2 p-3.5">
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-ink">
               Struktur Sesi ({totalRunMins} menit)
             </span>
@@ -404,14 +405,14 @@ export function WorkoutAnimationPlayer({
                   style={{ width: `${widthPct}%`, transformOrigin: "bottom" }}
                   className="flex flex-col items-center gap-1"
                 >
-                  <span className="font-mono text-[10px] text-muted bh-num">
+                  <span className="font-mono text-xs text-muted bh-num">
                     {seg.minutes}m
                   </span>
                   <div
                     className={`w-full rounded-t-[6px] transition-colors ${heightClass}`}
                     title={`${seg.label} (${seg.minutes} mnt · ${seg.rpe})`}
                   />
-                  <span className="w-full truncate text-center text-[10px] text-ink-2">
+                  <span className="w-full truncate text-center text-xs text-ink-2">
                     {seg.label}
                   </span>
                 </motion.div>
@@ -419,7 +420,7 @@ export function WorkoutAnimationPlayer({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2.5 text-[11px] text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2.5 text-xs text-muted">
             <span>
               Panduan Talk-Test: <strong className="text-ink">Zona 2</strong> =
               bisa ngobrol kalimat utuh tanpa terengah.
@@ -442,7 +443,7 @@ export function WorkoutAnimationPlayer({
             height={180}
             className="h-44 w-44 sm:h-48 sm:w-48 object-contain"
           />
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white/90 px-2.5 py-1 text-[11px] text-neutral-800 backdrop-blur-xs">
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white/90 px-2.5 py-1 text-xs text-neutral-800 backdrop-blur-xs">
             <span className="size-1.5 rounded-full bg-amber-500" />
             <span className="font-medium">Tempo {move.tempo}</span>
           </div>
@@ -486,7 +487,7 @@ export function WorkoutAnimationPlayer({
           </AnimatePresence>
 
           {/* Top-left live phase & breath cue */}
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full border border-rule bg-paper/90 px-2.5 py-1 text-[11px] backdrop-blur-xs">
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full border border-rule bg-paper/90 px-2.5 py-1 text-xs backdrop-blur-xs">
             <span
               className={`size-1.5 rounded-full ${
                 activeFrame === 3 ? "bg-accent" : "bg-ink-2"
@@ -529,7 +530,7 @@ export function WorkoutAnimationPlayer({
                     setPlaying(false);
                   }}
                   aria-label={`Lihat posisi ${f}`}
-                  className={`size-6 rounded-full font-mono text-[11px] font-medium transition-colors bh-num ${
+                  className={`size-6 rounded-full font-mono text-xs font-medium transition-colors bh-num ${
                     isSelected
                       ? "bg-accent text-accent-ink"
                       : "text-muted hover:text-ink"

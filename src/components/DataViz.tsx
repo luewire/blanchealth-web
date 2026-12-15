@@ -471,7 +471,7 @@ export function DotMatrixTrend({
                 })}
               </div>
               <span
-                className={`font-mono text-[10px] bh-num ${
+                className={`font-mono text-xs bh-num ${
                   isToday ? "font-semibold text-ink" : "text-muted"
                 }`}
               >

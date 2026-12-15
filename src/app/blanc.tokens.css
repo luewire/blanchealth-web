@@ -7,7 +7,7 @@
   --p-bg: #f1f1f1;
   --p-surface: #e6e6e4;
   --p-ink: #141413;
-  --p-muted: #5c5c57;
+  --p-muted: #52524d;
   --p-accent: #ffa940;
   --p-accent-ink: #141413;
   --p-action: #ffa940;
@@ -77,9 +77,9 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Surface & ink semantic tokens */
+  /* Surface & ink semantic tokens — warm tinted paper, zero pure #fff */
   --color-paper: var(--p-bg);
-  --color-paper-2: #ffffff;
+  --color-paper-2: #faf9f6;
   --color-paper-3: var(--p-surface);
   --color-ink: var(--p-ink);
   --color-ink-2: #3a3a37;
@@ -93,7 +93,7 @@
   --color-accent-hover: #ee972c;
   --color-accent-ink: var(--p-accent-ink);
   --color-accent-soft: color-mix(in oklab, var(--p-accent) 20%, var(--p-bg));
-  --color-focus: #d98218;
+  --color-focus: #9e5600;
 
   --color-error: #b42318;
   --color-error-soft: #fef3f2;
@@ -108,6 +108,13 @@
   --data-water: #12748b;
   --data-sleep: #35586c;
   --data-track: color-mix(in oklab, var(--p-ink) 8%, transparent);
+
+  /* Meal preview swatch tokens */
+  --workout-plate: #faf9f6;
+  --thumb-egg: #e8e2d0;
+  --thumb-rice: #d6e4de;
+  --thumb-coffee: #dfd7cc;
+  --thumb-tofu: #dce7e5;
 
   /* Ordinal ramp */
   --heat-0: color-mix(in oklab, var(--p-ink) 8%, transparent);
@@ -166,7 +173,7 @@
   --p-bg: #111110;
   --p-surface: #232320;
   --p-ink: #f1f1f1;
-  --p-muted: #989892;
+  --p-muted: #a5a59e;
   --p-accent: #ffa940;
   --p-accent-ink: #141413;
   --p-action: #ffa940;

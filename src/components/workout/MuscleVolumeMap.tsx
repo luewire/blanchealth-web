@@ -97,7 +97,7 @@ export function MuscleVolumeMap({
             ? "Otot Target Sesi Ini"
             : "Distribusi Volume Rencana Mingguan"}
         </span>
-        <span className="text-[11px] text-muted">
+        <span className="text-xs text-muted">
           {mode === "weekly" ? "Rentang praktis: 10–20 set" : "Depan & Belakang"}
         </span>
       </div>
@@ -115,7 +115,7 @@ export function MuscleVolumeMap({
             ]}
             style={{ width: "100%", maxWidth: "110px" }}
           />
-          <span className="mt-1 text-[10px] text-muted">Depan</span>
+          <span className="mt-1 text-xs text-muted">Depan</span>
         </div>
         <div className="flex flex-col items-center">
           <Model
@@ -129,7 +129,7 @@ export function MuscleVolumeMap({
             ]}
             style={{ width: "100%", maxWidth: "110px" }}
           />
-          <span className="mt-1 text-[10px] text-muted">Belakang</span>
+          <span className="mt-1 text-xs text-muted">Belakang</span>
         </div>
       </div>
 
@@ -147,14 +147,14 @@ export function MuscleVolumeMap({
             return (
               <span
                 key={muscle}
-                className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[11px] text-ink-2"
+                className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-xs text-ink-2"
               >
                 <span className="font-medium text-ink">
                   {MUSCLE_LABELS_ID[muscle] ?? muscle}
                 </span>
                 <span className="font-mono text-muted bh-num">{sets} set</span>
                 {tierLabel && (
-                  <span className="text-[10px] text-accent">· {tierLabel}</span>
+                  <span className="text-xs text-accent">· {tierLabel}</span>
                 )}
               </span>
             );
@@ -163,7 +163,7 @@ export function MuscleVolumeMap({
       )}
 
       {mode === "weekly" && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-2 text-[10px] text-muted">
+        <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-full bg-[var(--heat-2)]" /> 1–9 set
             (Dasar)

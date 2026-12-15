@@ -2746,7 +2746,7 @@ export default function DashboardClient() {
                         >
                           <div className="flex items-center gap-2.5">
                             <span
-                              className={`inline-flex size-5 items-center justify-center rounded-md font-mono text-[11px] font-semibold bh-num ${
+                              className={`inline-flex size-5 items-center justify-center rounded-md font-mono text-xs font-semibold bh-num ${
                                 idx === 0
                                   ? "bg-accent text-accent-ink"
                                   : "bg-paper-3 text-muted"
@@ -3195,7 +3195,7 @@ export default function DashboardClient() {
                             <Check size={14} className="text-accent" />
                           )}
                         </div>
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {MODE_META[m].effectBadge}
                         </Badge>
                       </div>
@@ -3292,7 +3292,7 @@ export default function DashboardClient() {
                         })
                       }
                     />
-                    <p className="text-[11px] text-muted">
+                    <p className="text-xs text-muted">
                       {smoothedWeightInfo
                         ? `Patokan ${smoothedWeightInfo.weightKg.toFixed(1)} kg (${smoothedWeightInfo.sourceLabel}) → ${roundProtein5g(smoothedWeightInfo.weightKg, workoutProteinPerKg)} g protein/hari. Saat modul dimatikan, target manual lama (${manualProteinBackup ?? 90} g) otomatis kembali.`
                         : "Belum ada data berat badan dari wearable — menggunakan estimasi 65 kg sampai perangkat tersinkron."}
