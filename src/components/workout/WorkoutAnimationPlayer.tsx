@@ -65,6 +65,10 @@ const GIF_SLUGS = new Set([
   "worlds-greatest-stretch",
   "wall-calf-stretch",
   "kneeling-hip-flexor-stretch",
+  "running",
+  "cat-cow-stretch",
+  "childs-pose",
+  "bird-dog",
 ]);
 
 function parseTempoDurationsMs(tempo: string): [number, number, number, number] {
