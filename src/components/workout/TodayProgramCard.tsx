@@ -7,14 +7,13 @@ import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Droplets,
   Dumbbell,
   Flame,
   Info,
-  Moon,
   Settings2,
   SkipForward,
-  UserCheck,
 } from "lucide-react";
 import type {
   DailySummary,
@@ -35,7 +34,14 @@ import {
 } from "@/lib/workoutProgram";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Surface, Well } from "@/components/ui/surface";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Surface } from "@/components/ui/surface";
 import { MuscleVolumeMap } from "@/components/workout/MuscleVolumeMap";
 import { WorkoutAnimationPlayer } from "@/components/workout/WorkoutAnimationPlayer";
 
@@ -111,6 +117,8 @@ export function TodayProgramCard({
   const [experience, setExperience] = useState<ExperienceLevel>("regular");
   const [painReported, setPainReported] = useState<PainReported>("none");
   const [sessionRpe, setSessionRpe] = useState<number>(7);
+  const [showProgramDrawer, setShowProgramDrawer] = useState<boolean>(false);
+  const [confirmSkip, setConfirmSkip] = useState<boolean>(false);
 
   useEffect(() => {
     setInspectedDate(activeDate);
@@ -199,92 +207,61 @@ export function TodayProgramCard({
     ? roundProtein5g(smoothedWeight.weightKg, proteinPerKg)
     : targetProtein;
 
+  const readinessLabel =
+    activeDayPlan.readiness === "full"
+      ? "Latihan penuh hari ini"
+      : activeDayPlan.readiness === "light"
+        ? "Latihan ringan hari ini"
+        : "Hari pemulihan ringan";
+
+  const sleepInsightPrefix =
+    typeof activeDateSleepMinutes === "number" && activeDateSleepMinutes > 0
+      ? `Tidurmu ${fmtDuration(activeDateSleepMinutes)}, ${isLowSleep ? "agak kurang" : "cukup"}.`
+      : lastSyncedSleepDate
+        ? `Tidur hari ini belum sinkron.`
+        : "Belum ada data tidur.";
+
+  const combinedInsightLine = `${sleepInsightPrefix} ${readinessLabel}. Target protein ${anchorProtTarget} g (${proteinNow} g tercapai).`;
+
   return (
     <Surface
       id="program-hari-ini"
       className="space-y-5 p-5 sm:p-6 border-accent/25"
     >
-      {/* Baris 1: Header Mode, Alat, & Skor Konsistensi Mingguan */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-rule pb-4">
+      {/* Baris 1: Header ringkas + tombol "Atur program" */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex size-7 items-center justify-center rounded-full bg-accent-soft text-accent">
-              <Dumbbell size={14} strokeWidth={1.85} />
+            <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Dumbbell size={16} strokeWidth={1.75} />
             </span>
             <h2 className="text-base font-semibold text-ink">
-              Program Hari Ini &amp; Rencana Mingguan
+              Program Hari Ini
             </h2>
-            <Badge variant="warn" className="text-[11px]">
-              {MODE_META[mode].effectBadge}
-            </Badge>
-            <Badge variant="outline" className="font-mono text-[11px] bh-num">
-              {week.completedSessions}/{Math.max(1, week.plannedSessions)} sesi
-              pekan ini
+            <Badge variant="outline" className="font-mono text-xs bh-num">
+              {week.completedSessions}/{Math.max(1, week.plannedSessions)} sesi pekan ini
             </Badge>
           </div>
-          <p className="text-xs text-muted">{MODE_META[mode].tagline}</p>
+          <p className="text-xs text-muted">
+            {MODE_META[mode].shortLabel} · {EQUIPMENT_META[equipment].shortLabel}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Quick Mode Switcher */}
-          <div
-            className="inline-flex rounded-full border border-rule bg-paper p-0.5 text-xs"
-            role="group"
-            aria-label="Pilih mode program olahraga"
-          >
-            {(["hybrid", "strength", "endurance"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onChangeMode(m)}
-                className={`min-h-8 rounded-full px-2.5 py-1 font-medium transition-colors ${
-                  mode === m
-                    ? "bg-accent text-accent-ink"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {MODE_META[m].shortLabel}
-              </button>
-            ))}
-          </div>
-
-          {/* Quick Equipment Switcher */}
-          <div
-            className="inline-flex rounded-full border border-rule bg-paper p-0.5 text-xs"
-            role="group"
-            aria-label="Pilih ketersediaan alat"
-          >
-            {(["gym", "dumbbell", "home"] as const).map((eq) => (
-              <button
-                key={eq}
-                type="button"
-                onClick={() => onChangeEquipment(eq)}
-                className={`min-h-8 rounded-full px-2.5 py-1 font-medium transition-colors ${
-                  equipment === eq
-                    ? "bg-paper-3 text-ink shadow-2xs"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {EQUIPMENT_META[eq].shortLabel}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Atur detail program di tab Target"
-            title="Pengaturan detail Program & Protein"
-            onClick={onOpenTargetSettings}
-          >
-            <Settings2 size={15} />
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-h-11 gap-2 px-3.5"
+          aria-label="Atur program latihan"
+          onClick={() => setShowProgramDrawer(true)}
+        >
+          <Settings2 size={16} />
+          <span>Atur program</span>
+        </Button>
       </div>
 
-      {/* Baris 2: Strip Workout Plan Mingguan (Senin - Minggu, 44px touch-safe) */}
+      {/* Baris 2: Tab hari mingguan — geser horizontal di mobile, 7 kolom di tablet/desktop */}
       <div
-        className="grid grid-cols-7 gap-1 sm:gap-2"
+        className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-7 sm:overflow-visible sm:pb-0"
         role="tablist"
         aria-label="Jadwal latihan mingguan Senin sampai Minggu"
       >
@@ -300,113 +277,41 @@ export function TodayProgramCard({
               onClick={() => {
                 setInspectedDate(d.localDate);
                 setSelectedMoveIdx(0);
+                setConfirmSkip(false);
               }}
-              className={`min-h-12 sm:min-h-14 flex flex-col items-center justify-between rounded-well border px-1 py-1.5 sm:px-2.5 sm:py-2 text-left transition-all ${
+              className={`min-h-12 min-w-[74px] shrink-0 sm:min-w-0 sm:min-h-14 flex flex-col items-center justify-between rounded-well border px-2.5 py-2 text-left transition-colors ${
                 isSelected
-                  ? "border-accent bg-accent-soft/60 text-ink shadow-2xs"
+                  ? "border-accent bg-accent-soft/60 text-ink"
                   : d.isToday
                     ? "border-rule-strong bg-paper-3 text-ink"
                     : "border-rule bg-paper hover:bg-paper-3/60 text-muted"
               }`}
             >
-              <div className="flex w-full items-center justify-between gap-0.5">
-                <span className="font-mono text-[10px] sm:text-[11px] font-semibold bh-num">
-                  <span className="sm:hidden">{d.dayShort}</span>
-                  <span className="hidden sm:inline">{d.dayMedium}</span>
+              <div className="flex w-full items-center justify-between gap-1">
+                <span className="font-mono text-xs font-semibold bh-num">
+                  {d.dayMedium}
                 </span>
                 {d.completed ? (
                   <span
-                    className="inline-flex size-3.5 items-center justify-center rounded-full bg-accent text-accent-ink"
+                    className="inline-flex size-4 items-center justify-center rounded-full bg-accent text-accent-ink"
                     title="Sesi selesai"
                   >
-                    <Check size={9} strokeWidth={3} />
+                    <Check size={10} strokeWidth={3} />
                   </span>
                 ) : d.isToday ? (
-                  <span className="size-1.5 rounded-full bg-accent" />
+                  <span className="size-1.5 rounded-full bg-accent" aria-label="Hari ini" />
                 ) : null}
               </div>
               <span
-                className={`w-full truncate text-center sm:text-left text-[10px] sm:text-[11px] font-medium ${
+                className={`w-full truncate text-left text-xs font-medium ${
                   isRest ? "text-muted" : "text-ink"
                 }`}
               >
-                <span className="sm:hidden">
-                  {d.session.modality === "rest"
-                    ? "Pulih"
-                    : d.session.shortTitle
-                        .replace("Upper A", "Up A")
-                        .replace("Upper B", "Up B")
-                        .replace("Lower A", "Lw A")
-                        .replace("Lower B", "Lw B")
-                        .replace("Upper", "Up")
-                        .replace("Lower", "Lw")
-                        .replace("Full Body", "Full")
-                        .replace("Easy Run", "Easy")
-                        .replace("Easy 28m", "Easy")
-                        .replace("Easy 35m", "Easy")
-                        .replace("Prehab", "Prh")}
-                </span>
-                <span className="hidden sm:inline">{d.session.shortTitle}</span>
+                {d.session.shortTitle}
               </span>
             </button>
           );
         })}
-      </div>
-
-      {/* Baris 2b: Preferensi Pengalaman & Pilihan Sesi Interval (tanpa memaksa rotasi) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-ink">Pengalaman:</span>
-          <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
-            {(
-              [
-                { id: "beginner", label: "Pemula" },
-                { id: "returning", label: "Kembali" },
-                { id: "regular", label: "Terbiasa" },
-              ] as const
-            ).map((lvl) => (
-              <button
-                key={lvl.id}
-                type="button"
-                onClick={() => setExperience(lvl.id)}
-                className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
-                  experience === lvl.id
-                    ? "bg-accent text-accent-ink"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {lvl.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(mode === "endurance" || mode === "hybrid") && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-muted">Sesi Kualitas:</span>
-            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
-              {(
-                [
-                  { id: "run_walk_1_1", label: "Interval 1:1" },
-                  { id: "norwegian_4x4", label: "Norwegian 4×4" },
-                ] as const
-              ).map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => setIntervalVariant(v.id)}
-                  className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
-                    intervalVariant === v.id
-                      ? "bg-accent text-accent-ink"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Saran berhenti / ganti sesi bila pengguna melaporkan nyeri mengganggu */}
@@ -420,154 +325,56 @@ export function TodayProgramCard({
               keluhan menetap.
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-11"
             onClick={() => onChangeReadiness(activeDayPlan.localDate, "recovery")}
-            className="rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink"
           >
-            Ganti ke Mobilitas
-          </button>
+            Ganti ke Pemulihan
+          </Button>
         </div>
       )}
 
-      {/* Baris 3: Jembatan Closed-Loop (Tidur -> Readiness 3-Chip & Patokan Badan -> Protein/Air) */}
-      <div className="grid gap-3 lg:grid-cols-12">
-        <Well className="lg:col-span-7 flex flex-col justify-between gap-2.5 !p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs">
-              <Moon size={14} className="shrink-0 text-accent" />
-              <span className="font-semibold text-ink">
-                Kesiapan Tidur → Porsi Latihan
-              </span>
-              {typeof activeDateSleepMinutes === "number" &&
-              activeDateSleepMinutes > 0 ? (
-                <Badge
-                  variant={isLowSleep ? "warn" : "outline"}
-                  className="text-[10px]"
-                >
-                  {fmtDuration(activeDateSleepMinutes)}
-                </Badge>
-              ) : (
-                <span className="text-[11px] text-muted">
-                  (Tidur {activeDate} belum sinkron
-                  {lastSyncedSleepDate
-                    ? ` · terakhir ${lastSyncedSleepDate}`
-                    : ""}
-                  )
-                </span>
-              )}
-            </div>
-
-            {/* 3-Chip Readiness Selector */}
-            {session.modality !== "rest" ||
-            activeDayPlan.readiness !== "full" ? (
-              <div
-                className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]"
-                role="group"
-                aria-label="Pilih porsi kesiapan latihan"
-              >
-                {(
-                  [
-                    { id: "full", label: "Penuh" },
-                    { id: "light", label: "Ringan (-1 Set)" },
-                    { id: "recovery", label: "Pemulihan" },
-                  ] as const
-                ).map((chip) => {
-                  const active = activeDayPlan.readiness === chip.id;
-                  return (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() =>
-                        onChangeReadiness(activeDayPlan.localDate, chip.id)
-                      }
-                      className={`min-h-7 rounded-full px-2.5 py-0.5 font-medium transition-colors ${
-                        active
-                          ? "bg-accent text-accent-ink"
-                          : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-
-          <p className="text-xs leading-relaxed text-ink-2">
-            {isLowSleep
-              ? `Tidur tercatat ${fmtDuration(activeDateSleepMinutes!)} (≤ 6 jam). Satu malam singkat tidak selalu menurunkan kekuatan pagi, namun bila badan terasa berat di sore hari, kamu bebas memilih chip Ringan (-1 Set) atau Pemulihan.`
-              : typeof activeDateSleepMinutes === "number" &&
-                  activeDateSleepMinutes > 360
-                ? `Pemulihan tidur ${fmtDuration(activeDateSleepMinutes)} mendukung porsi latihan penuh hari ini.`
-                : "Sesuaikan chip porsi di atas kapan saja mengikuti energi tubuhmu hari ini."}
-          </p>
-        </Well>
-
-        <Well className="lg:col-span-5 flex flex-col justify-between gap-2.5 !p-3.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <UserCheck size={14} className="shrink-0 text-accent" />
-              <span className="font-semibold text-ink">
-                Patokan Badan → Nutrisi
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-muted bh-num">
-              {smoothedWeight
-                ? `${smoothedWeight.weightKg.toFixed(1)} kg · ${proteinPerKg.toFixed(1)} g/kg`
-                : "Input /weight untuk patokan"}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
-            <span>
-              Protein:{" "}
-              <strong className="font-mono text-ink bh-num">
-                {proteinNow}/{anchorProtTarget} g
-              </strong>
-              {session.waterBonusMl > 0 && (
-                <>
-                  {" "}
-                  · Bonus air:{" "}
-                  <strong className="font-mono text-accent bh-num">
-                    +{session.waterBonusMl} ml
-                  </strong>
-                </>
-              )}
-            </span>
-            {session.waterBonusMl > 0 && activeDayPlan.isToday && (
-              <button
-                type="button"
-                onClick={() => onQuickAddWater(500)}
-                className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent"
-              >
-                <Droplets size={11} className="text-accent" />
-                +500 ml Air ({fmtID(waterNow)} ml)
-              </button>
-            )}
-          </div>
-
-          {needsProteinRescue && (
-            <p className="rounded-[8px] border border-accent/30 bg-accent-soft/40 px-2.5 py-1.5 text-[11px] leading-snug text-ink">
-              <Flame size={11} className="mr-1 inline text-accent" />
-              Sisa ~{fmtID(Math.max(0, targetCalories - caloriesNow))} kkal
-              untuk mengejar <strong>{remProt} g protein</strong>: utamakan dada
-              ayam bakar/pop tanpa kulit, pepes ikan, putih telur, atau tempe
-              kukus/bakar.
-            </p>
+      {/* Baris 3: Satu baris insight singkat (Tidur + Porsi + Protein) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3.5 py-2.5 text-xs">
+        <p className="text-ink-2 leading-relaxed">{combinedInsightLine}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {session.waterBonusMl > 0 && activeDayPlan.isToday && (
+            <button
+              type="button"
+              onClick={() => onQuickAddWater(500)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
+            >
+              <Droplets size={13} className="text-accent" />
+              +500 ml Air ({fmtID(waterNow)} ml)
+            </button>
           )}
-        </Well>
+          <button
+            type="button"
+            onClick={() => setShowProgramDrawer(true)}
+            className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline hover:text-ink px-1"
+          >
+            Sesuaikan porsi
+          </button>
+        </div>
       </div>
 
-      {/* Baris 4: Split-Stage — Daftar Gerakan Hari Ini (Kiri) + Panggung Animasi Inline (Kanan) */}
-      <div className="grid gap-4 md:grid-cols-12 items-start">
-        {/* Kolom Kiri: Daftar Gerakan & Tombol Selesai */}
+      {needsProteinRescue && (
+        <p className="rounded-well border border-accent/30 bg-accent-soft/40 px-3 py-2 text-xs leading-relaxed text-ink">
+          <Flame size={13} className="mr-1.5 inline text-accent" />
+          Sisa ~{fmtID(Math.max(0, targetCalories - caloriesNow))} kkal untuk mengejar{" "}
+          <strong>{remProt} g protein</strong>: pilih dada ayam panggang, pepes ikan, putih telur, atau tempe kukus.
+        </p>
+      )}
+
+      {/* Baris 4: Split-Stage — Daftar Langkah (Kiri) + Panel Animasi Desktop (Kanan) */}
+      <div className="grid gap-5 md:grid-cols-12 items-start">
         <div className="md:col-span-6 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-ink">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-ink">
                   {session.title}
                 </h3>
                 <span className="font-mono text-xs text-muted bh-num">
@@ -576,9 +383,14 @@ export function TodayProgramCard({
               </div>
               <p className="text-xs text-muted mt-0.5">{session.summaryId}</p>
             </div>
+            {resolvedMoves.length > 0 && (
+              <span className="font-mono text-xs font-medium text-accent bh-num">
+                Langkah {safeMoveIdx + 1} dari {resolvedMoves.length}
+              </span>
+            )}
           </div>
 
-          <ul className="space-y-2" role="listbox" aria-label="Daftar gerakan">
+          <ul className="space-y-2" aria-label="Daftar langkah latihan">
             {resolvedMoves.map((m, idx) => {
               const isCurrent = idx === safeMoveIdx;
               const swapKey = `${session.key}:${idx}`;
@@ -586,44 +398,52 @@ export function TodayProgramCard({
               return (
                 <li
                   key={`${m.slug}-${idx}`}
-                  className={`flex items-center justify-between gap-2 rounded-well border p-2.5 sm:p-3 transition-all ${
+                  className={`rounded-well border transition-colors ${
                     isCurrent
-                      ? "border-accent bg-accent-soft/45 shadow-2xs"
+                      ? "border-accent bg-accent-soft/35"
                       : "border-rule bg-paper hover:bg-paper-3/60"
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMoveIdx(idx)}
-                    className="flex flex-1 items-center gap-3 min-w-0 text-left"
-                  >
-                    <span
-                      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold bh-num ${
-                        isCurrent
-                          ? "bg-accent text-accent-ink"
-                          : "bg-paper-3 text-muted"
-                      }`}
+                  <div className="flex items-center justify-between gap-2 p-3">
+                    <button
+                      type="button"
+                      aria-expanded={isCurrent}
+                      onClick={() => setSelectedMoveIdx(idx)}
+                      className="flex flex-1 min-h-11 items-center gap-3 min-w-0 text-left"
                     >
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-medium text-ink">
-                          {m.name}
-                        </span>
-                        {m.phaseLabel && (
-                          <span className="shrink-0 rounded-full bg-paper-3 px-1.5 py-0.5 text-[10px] text-muted">
-                            {m.phaseLabel}
-                          </span>
-                        )}
-                      </div>
-                      <span className="block font-mono text-[11px] text-muted bh-num">
-                        {m.sets} × {m.reps} · {m.rir}
+                      <span
+                        className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold bh-num ${
+                          isCurrent
+                            ? "bg-accent text-accent-ink"
+                            : "bg-paper-3 text-muted"
+                        }`}
+                      >
+                        {idx + 1}
                       </span>
-                    </div>
-                  </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-ink">
+                            {m.name}
+                          </span>
+                          {m.phaseLabel && (
+                            <span className="shrink-0 rounded-full bg-paper-3 px-2 py-0.5 text-xs text-muted">
+                              {m.phaseLabel}
+                            </span>
+                          )}
+                        </div>
+                        <span className="block font-mono text-xs text-muted bh-num">
+                          {m.sets} × {m.reps}
+                        </span>
+                      </div>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={`shrink-0 text-muted transition-transform duration-150 ${
+                          isCurrent ? "rotate-180 text-accent" : ""
+                        }`}
+                      />
+                    </button>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
                     {hasAlts && (
                       <button
                         type="button"
@@ -636,38 +456,45 @@ export function TodayProgramCard({
                               ((m.alternatives?.length ?? 0) + 1),
                           }));
                         }}
-                        title="Tukar ke alternatif Mesin / Cable / Barbel"
-                        className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 py-1 text-[10px] font-medium text-ink-2 hover:border-accent hover:text-ink"
+                        aria-label={`Tukar gerakan ${m.name}`}
+                        title="Tukar ke gerakan alternatif"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink-2 hover:border-accent hover:text-ink shrink-0"
                       >
-                        <ArrowLeftRight size={10} />
+                        <ArrowLeftRight size={12} />
                         Tukar
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMoveIdx(idx)}
-                      className="text-[11px] font-medium text-accent px-1"
-                    >
-                      {isCurrent ? "Tampil" : "Lihat"}
-                    </button>
                   </div>
+
+                  {/* Di mobile, animasi tampil di dalam accordion langkah yang dipilih */}
+                  {isCurrent && (
+                    <div className="border-t border-rule/70 p-3 md:hidden">
+                      <WorkoutAnimationPlayer
+                        move={m}
+                        runSegments={session.runSegments}
+                        timerSteps={session.timerSteps}
+                        waterBonusMl={session.waterBonusMl}
+                      />
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
 
-          {/* Pelaksanaan Sesi: Selesai / Lewati (Terpisah dari Data Rencana) */}
-          <div className="space-y-2 pt-1">
+          {/* Hierarki tombol: Selesai (primary), Lewati (secondary outline + konfirmasi ringan), Peta Otot (tautan teks) */}
+          <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {activeDayPlan.status === "completed" ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-ink">
-                    <CheckCircle2 size={14} className="text-accent" />
+                  <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-xs font-medium text-ink">
+                    <CheckCircle2 size={15} className="text-accent" />
                     Selesai dicatat
                   </span>
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
+                    className="min-h-11"
                     onClick={() =>
                       onSetSessionStatus(
                         activeDayPlan.localDate,
@@ -677,18 +504,19 @@ export function TodayProgramCard({
                       )
                     }
                   >
-                    Batalkan
+                    Urungkan
                   </Button>
                 </div>
               ) : activeDayPlan.status === "skipped" ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper-3 px-3 py-1.5 text-xs font-medium text-muted">
-                    <SkipForward size={13} />
+                  <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rule bg-paper-3 px-3.5 text-xs font-medium text-muted">
+                    <SkipForward size={14} />
                     Dilewati (jadwal lain tetap aman)
                   </span>
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
+                    className="min-h-11"
                     onClick={() =>
                       onSetSessionStatus(
                         activeDayPlan.localDate,
@@ -698,66 +526,95 @@ export function TodayProgramCard({
                       )
                     }
                   >
-                    Kembalikan
+                    Urungkan
                   </Button>
                 </div>
               ) : session.modality !== "rest" ? (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="default"
-                    size="sm"
-                    onClick={() =>
+                    size="md"
+                    className="min-h-11 px-5"
+                    onClick={() => {
+                      setConfirmSkip(false);
                       onSetSessionStatus(
                         activeDayPlan.localDate,
                         "completed",
                         session.key,
                         session.title,
-                      )
-                    }
+                      );
+                    }}
                   >
-                    <Check size={14} />
+                    <Check size={16} />
                     Selesai
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      onSetSessionStatus(
-                        activeDayPlan.localDate,
-                        "skipped",
-                        session.key,
-                        session.title,
-                      )
-                    }
-                  >
-                    Lewati
-                  </Button>
+                  {!confirmSkip ? (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      className="min-h-11"
+                      onClick={() => setConfirmSkip(true)}
+                    >
+                      Lewati
+                    </Button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-rule bg-paper px-2 py-1">
+                      <span className="px-2 text-xs text-ink-2">Lewati sesi ini?</span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => {
+                          setConfirmSkip(false);
+                          onSetSessionStatus(
+                            activeDayPlan.localDate,
+                            "skipped",
+                            session.key,
+                            session.title,
+                          );
+                        }}
+                      >
+                        Ya, Lewati
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => setConfirmSkip(false)}
+                      >
+                        Batal
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <span className="text-xs text-muted">
-                  Hari istirahat (2 hari per siklus 7 hari).
+                  Hari istirahat (2 hari per minggu).
                 </span>
               )}
 
-              <Button
-                variant="secondary"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setShowMuscleMap((v) => !v)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-muted underline hover:text-ink px-1"
               >
-                <Activity size={13} />
+                <Activity size={14} />
                 {showMuscleMap ? "Sembunyikan Peta Otot" : "Peta Otot & Volume"}
-              </Button>
+              </button>
             </div>
 
             {activeDayPlan.completed && session.modality !== "rest" && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-muted">Usaha (RPE):</span>
+                  <label htmlFor="session-rpe-select" className="text-muted">
+                    Tingkat usaha (1–10):
+                  </label>
                   <select
-                    aria-label="Rating usaha RPE 1 sampai 10"
+                    id="session-rpe-select"
+                    aria-label="Tingkat usaha latihan 1 sampai 10"
                     value={sessionRpe}
                     onChange={(e) => setSessionRpe(Number(e.target.value))}
-                    className="rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink bh-num"
+                    className="min-h-9 rounded border border-rule bg-paper-2 px-2 py-1 font-mono text-ink bh-num"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => (
                       <option key={r} value={r}>
@@ -767,7 +624,7 @@ export function TodayProgramCard({
                   </select>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Keluhan nyeri">
                   <span className="text-muted mr-1">Nyeri:</span>
                   {(
                     [
@@ -779,8 +636,10 @@ export function TodayProgramCard({
                     <button
                       key={p.id}
                       type="button"
+                      role="radio"
+                      aria-checked={painReported === p.id}
                       onClick={() => setPainReported(p.id)}
-                      className={`rounded-full px-2 py-0.5 font-medium transition-colors ${
+                      className={`min-h-9 rounded-full px-3 py-1 font-medium transition-colors ${
                         painReported === p.id
                           ? p.id === "interfering"
                             ? "bg-error text-white"
@@ -796,32 +655,36 @@ export function TodayProgramCard({
             )}
           </div>
 
-          <p className="flex items-start gap-1.5 text-[11px] text-muted">
-            <Info size={12} className="mt-0.5 shrink-0" />
+          <p className="flex items-start gap-1.5 text-xs text-muted">
+            <Info size={14} className="mt-0.5 shrink-0" />
             <span>
-              Data rencana dan pelaksanaan dipisah: perubahan mode atau melewatkan sesi tidak menghapus riwayat ataupun memutus streak, dan data wearable tidak mengubah status program secara otomatis.
+              Mengubah jadwal atau melewatkan sesi tidak menghapus riwayat maupun memutus catatan konsistensimu.
             </span>
           </p>
         </div>
 
-        {/* Kolom Kanan: Live Animation Stage + Expandable Muscle Map */}
+        {/* Kolom Kanan (Desktop): Live Animation Stage + Expandable Muscle Map */}
         <div className="md:col-span-6 space-y-3">
           {activeMove && (
-            <WorkoutAnimationPlayer
-              move={activeMove}
-              runSegments={session.runSegments}
-              timerSteps={session.timerSteps}
-              waterBonusMl={session.waterBonusMl}
-            />
+            <div className="hidden md:block">
+              <WorkoutAnimationPlayer
+                move={activeMove}
+                runSegments={session.runSegments}
+                timerSteps={session.timerSteps}
+                waterBonusMl={session.waterBonusMl}
+              />
+            </div>
           )}
 
           {showMuscleMap && (
             <div className="space-y-2">
-              <div className="flex items-center justify-end gap-1 text-[11px]">
+              <div className="flex items-center justify-end gap-1.5 text-xs" role="radiogroup" aria-label="Cakupan peta otot">
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={muscleMapScope === "session"}
                   onClick={() => setMuscleMapScope("session")}
-                  className={`rounded-full px-2.5 py-0.5 font-medium ${
+                  className={`min-h-11 rounded-full px-3 font-medium ${
                     muscleMapScope === "session"
                       ? "bg-accent text-accent-ink"
                       : "bg-paper-3 text-muted hover:text-ink"
@@ -831,8 +694,10 @@ export function TodayProgramCard({
                 </button>
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={muscleMapScope === "weekly"}
                   onClick={() => setMuscleMapScope("weekly")}
-                  className={`rounded-full px-2.5 py-0.5 font-medium ${
+                  className={`min-h-11 rounded-full px-3 font-medium ${
                     muscleMapScope === "weekly"
                       ? "bg-accent text-accent-ink"
                       : "bg-paper-3 text-muted hover:text-ink"
@@ -851,18 +716,17 @@ export function TodayProgramCard({
         </div>
       </div>
 
-      {/* Footer Atribusi Open-Source & Disclaimer Non-Medis */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-rule pt-3 text-[11px] text-muted">
+      {/* Footer Atribusi */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-rule pt-3 text-xs text-muted">
         <span>
-          Panduan kebugaran umum berbasis literatur ilmiah, bukan nasihat medis.
-          Animasi:{" "}
+          Panduan kebugaran umum, bukan nasihat medis. Animasi:{" "}
           <a
             href="https://gymvisual.com/"
             target="_blank"
             rel="noreferrer"
             className="underline hover:text-ink"
           >
-            © Gym visual
+            Gym visual
           </a>
           {" · "}
           <a
@@ -873,16 +737,185 @@ export function TodayProgramCard({
           >
             Bryl Lim / Everkinetic (CC BY-SA 4.0)
           </a>
-          .
         </span>
         <button
           type="button"
           onClick={onDisableProgram}
-          className="self-start sm:self-auto text-muted underline hover:text-ink"
+          className="self-start sm:self-auto min-h-11 text-muted underline hover:text-ink"
         >
-          Sembunyikan modul program
+          Sembunyikan program latihan
         </button>
       </div>
+
+      {/* Panel / Dialog "Atur program" — semua 4 set toggle + porsi kesiapan */}
+      <Dialog open={showProgramDrawer} onOpenChange={setShowProgramDrawer}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Atur program latihan</DialogTitle>
+            <DialogDescription>
+              Sesuaikan fokus latihan, alat yang tersedia, pengalaman, dan porsi hari ini.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2 text-sm">
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-muted">Fokus program</span>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Fokus program">
+                {(["hybrid", "strength", "endurance"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m}
+                    onClick={() => onChangeMode(m)}
+                    className={`min-h-11 rounded-well border px-3 py-2 text-xs font-medium transition-colors ${
+                      mode === m
+                        ? "border-accent bg-accent text-accent-ink"
+                        : "border-rule bg-paper text-ink-2 hover:text-ink"
+                    }`}
+                  >
+                    {MODE_META[m].shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-muted">Peralatan</span>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Peralatan latihan">
+                {(["gym", "dumbbell", "home"] as const).map((eq) => (
+                  <button
+                    key={eq}
+                    type="button"
+                    role="radio"
+                    aria-checked={equipment === eq}
+                    onClick={() => onChangeEquipment(eq)}
+                    className={`min-h-11 rounded-well border px-3 py-2 text-xs font-medium transition-colors ${
+                      equipment === eq
+                        ? "border-accent bg-accent text-accent-ink"
+                        : "border-rule bg-paper text-ink-2 hover:text-ink"
+                    }`}
+                  >
+                    {EQUIPMENT_META[eq].shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-muted">Pengalaman latihan</span>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tingkat pengalaman">
+                {(
+                  [
+                    { id: "beginner", label: "Pemula" },
+                    { id: "returning", label: "Kembali aktif" },
+                    { id: "regular", label: "Terbiasa" },
+                  ] as const
+                ).map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={experience === lvl.id}
+                    onClick={() => setExperience(lvl.id)}
+                    className={`min-h-11 rounded-well border px-3 py-2 text-xs font-medium transition-colors ${
+                      experience === lvl.id
+                        ? "border-accent bg-accent text-accent-ink"
+                        : "border-rule bg-paper text-ink-2 hover:text-ink"
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(mode === "endurance" || mode === "hybrid") && (
+              <div className="space-y-2">
+                <span className="block text-xs font-medium text-muted">
+                  Jenis sesi lari cepat mingguan
+                </span>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pilihan sesi interval">
+                  {(
+                    [
+                      { id: "run_walk_1_1", label: "Lari-Jalan 1:1 (Pemula)" },
+                      { id: "norwegian_4x4", label: "Interval 4×4 Menit (Menengah)" },
+                    ] as const
+                  ).map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={intervalVariant === v.id}
+                      onClick={() => setIntervalVariant(v.id)}
+                      className={`min-h-11 rounded-well border px-3 py-2 text-xs font-medium transition-colors ${
+                        intervalVariant === v.id
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-rule bg-paper text-ink-2 hover:text-ink"
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(session.modality !== "rest" || activeDayPlan.readiness !== "full") && (
+              <div className="space-y-2">
+                <span className="block text-xs font-medium text-muted">
+                  Porsi kesiapan hari ini ({activeDayPlan.dayMedium})
+                </span>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Porsi kesiapan latihan">
+                  {(
+                    [
+                      { id: "full", label: "Penuh" },
+                      { id: "light", label: "Ringan (-1 Set)" },
+                      { id: "recovery", label: "Pemulihan" },
+                    ] as const
+                  ).map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={activeDayPlan.readiness === chip.id}
+                      onClick={() => onChangeReadiness(activeDayPlan.localDate, chip.id)}
+                      className={`min-h-11 rounded-well border px-3 py-2 text-xs font-medium transition-colors ${
+                        activeDayPlan.readiness === chip.id
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-rule bg-paper text-ink-2 hover:text-ink"
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProgramDrawer(false);
+                  onOpenTargetSettings();
+                }}
+                className="min-h-11 text-xs font-medium text-accent underline hover:text-ink"
+              >
+                Atur hari/minggu &amp; target protein
+              </button>
+              <Button
+                variant="default"
+                size="md"
+                className="min-h-11"
+                onClick={() => setShowProgramDrawer(false)}
+              >
+                Selesai
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Surface>
   );
 }
