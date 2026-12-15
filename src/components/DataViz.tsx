@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { fmtID } from "@/lib/utils";
 
 export function ProgressRing({
@@ -123,10 +124,16 @@ export function Sparkline({
 export function CalorieBarChart({
   days,
   target,
+  selectedDate,
+  onSelectDate,
 }: {
-  days: Array<{ date: string; calories: number }>;
+  days: Array<{ date: string; calories: number; protein?: number }>;
   target: number;
+  selectedDate?: string;
+  onSelectDate?: (date: string) => void;
 }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
   if (days.length === 0) {
     return (
       <p className="py-8 text-sm text-muted">
@@ -135,51 +142,154 @@ export function CalorieBarChart({
     );
   }
 
-  const maxVal = Math.max(target * 1.15, ...days.map((d) => d.calories), 100);
-  const h = 156;
-  const topPad = 14;
-  const baseLine = h - 22;
+  const maxVal = Math.max(target * 1.2, ...days.map((d) => d.calories), 500);
+  const yStep = Math.ceil(maxVal / 2 / 500) * 500;
+  const yTop = Math.max(maxVal, yStep * 2);
+  const h = 188;
+  const leftPad = 44;
+  const topPad = 20;
+  const baseLine = h - 28;
   const chartH = baseLine - topPad;
-  const targetY = baseLine - Math.round((target / maxVal) * chartH);
-  const colW = 64;
-  const totalW = days.length * colW;
+  const targetY = baseLine - Math.round((target / yTop) * chartH);
+  const midVal = Math.round(yTop / 2);
+  const midY = baseLine - Math.round((midVal / yTop) * chartH);
+  const colW = 62;
+  const totalW = leftPad + days.length * colW;
+
+  const selectedIdx = selectedDate
+    ? days.findIndex((d) => d.date === selectedDate)
+    : days.length - 1;
+  const activeIdx =
+    hoveredIdx !== null
+      ? hoveredIdx
+      : selectedIdx >= 0
+        ? selectedIdx
+        : days.length - 1;
+  const activeDay = days[activeIdx] ?? days[days.length - 1];
+
+  const avgKcal = Math.round(
+    days.reduce((acc, d) => acc + d.calories, 0) / Math.max(1, days.length),
+  );
+  const daysMet = days.filter(
+    (d) => d.calories >= target * 0.85 && d.calories <= target * 1.15,
+  ).length;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      {/* Readout bar di atas grafik — tidak menutupi batang data */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3 py-2 text-xs">
+        <div className="flex items-center gap-2 font-mono bh-num">
+          <span className="font-semibold text-ink">{activeDay.date}</span>
+          <span className="text-muted">·</span>
+          <span className="font-semibold text-accent">
+            {fmtID(Math.round(activeDay.calories))} kkal
+          </span>
+          {typeof activeDay.protein === "number" && (
+            <>
+              <span className="text-muted">·</span>
+              <span className="text-ink-2">{Math.round(activeDay.protein)} g protein</span>
+            </>
+          )}
+        </div>
+        <span className="text-xs text-muted bh-num">
+          {activeDay.calories > target
+            ? `+${fmtID(Math.round(activeDay.calories - target))} kkal di atas target`
+            : activeDay.calories > 0
+              ? `Sisa ${fmtID(Math.round(target - activeDay.calories))} kkal`
+              : "Belum ada catatan"}
+        </span>
+      </div>
+
+      {/* Ringkasan untuk screen reader */}
+      <p className="sr-only">
+        Grafik batang asupan kalori {days.length} hari terakhir. Rata-rata{" "}
+        {fmtID(avgKcal)} kkal per hari dengan target {fmtID(target)} kkal.{" "}
+        {daysMet} dari {days.length} hari berada di kisaran target.
+      </p>
+
       <svg
         viewBox={`0 0 ${totalW} ${h}`}
-        className="w-full h-44"
+        className="w-full h-48 overflow-visible"
         role="img"
-        aria-label={`Grafik batang kalori 7 hari dengan target ${fmtID(target)} kkal`}
+        aria-label={`Grafik batang kalori ${days.length} hari dengan target ${fmtID(target)} kkal`}
       >
+        <defs>
+          <pattern
+            id="bh-over-target-hatch"
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="6" height="6" fill="var(--data-fat)" fillOpacity="0.85" />
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="6"
+              stroke="var(--color-paper-2)"
+              strokeWidth="2"
+              strokeOpacity="0.5"
+            />
+          </pattern>
+        </defs>
+
+        {/* Sumbu Y & garis kisi */}
+        {[
+          { val: 0, y: baseLine },
+          { val: midVal, y: midY },
+          { val: yTop, y: topPad },
+        ].map((tick) => (
+          <g key={tick.val}>
+            <line
+              x1={leftPad}
+              y1={tick.y}
+              x2={totalW}
+              y2={tick.y}
+              stroke="var(--color-rule)"
+              strokeWidth="1"
+            />
+            <text
+              x={leftPad - 6}
+              y={tick.y + 4}
+              textAnchor="end"
+              fill="var(--color-muted)"
+              fontSize="11"
+              className="font-mono bh-num"
+            >
+              {fmtID(tick.val)}
+            </text>
+          </g>
+        ))}
+
+        {/* Garis Target */}
         <line
-          x1="0"
-          y1={baseLine}
-          x2={totalW}
-          y2={baseLine}
-          stroke="var(--color-rule-strong)"
-          strokeWidth="1"
-        />
-        <line
-          x1="0"
+          x1={leftPad}
           y1={targetY}
           x2={totalW}
           y2={targetY}
-          stroke="var(--color-muted)"
-          strokeDasharray="3 4"
-          strokeWidth="1"
+          stroke="var(--color-accent)"
+          strokeDasharray="4 4"
+          strokeWidth="1.5"
         />
+
         {days.map((d, i) => {
-          const isToday = i === days.length - 1;
+          const isSelected = i === activeIdx;
           const overTarget = d.calories > target;
           const barH =
             d.calories > 0
-              ? Math.max(4, Math.round((d.calories / maxVal) * chartH))
+              ? Math.max(4, Math.round((d.calories / yTop) * chartH))
               : 0;
-          const x = i * colW + 16;
+          const x = leftPad + i * colW + 15;
           const y = baseLine - barH;
           return (
-            <g key={d.date}>
+            <g
+              key={d.date}
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => onSelectDate?.(d.date)}
+            >
               <title>{`${d.date}: ${fmtID(Math.round(d.calories))} kkal`}</title>
               {barH > 0 ? (
                 <rect
@@ -189,13 +299,15 @@ export function CalorieBarChart({
                   height={barH}
                   rx="4"
                   fill={
-                    isToday
-                      ? "var(--color-accent)"
-                      : overTarget
-                        ? "var(--data-fat)"
+                    overTarget
+                      ? "url(#bh-over-target-hatch)"
+                      : isSelected
+                        ? "var(--color-accent)"
                         : "var(--color-ink)"
                   }
-                  opacity={isToday ? 1 : overTarget ? 0.85 : 0.22}
+                  opacity={isSelected || overTarget ? 1 : 0.28}
+                  stroke={isSelected ? "var(--color-ink)" : "none"}
+                  strokeWidth={isSelected ? "1.5" : "0"}
                 />
               ) : (
                 <rect
@@ -207,12 +319,28 @@ export function CalorieBarChart({
                   fill="var(--data-track)"
                 />
               )}
+
+              {/* Label nilai di atas batang untuk hari terpilih atau tertinggi */}
+              {isSelected && barH > 0 && (
+                <text
+                  x={x + 16}
+                  y={Math.max(12, y - 6)}
+                  textAnchor="middle"
+                  fill="var(--color-ink)"
+                  fontSize="11"
+                  fontWeight="600"
+                  className="font-mono bh-num"
+                >
+                  {fmtID(Math.round(d.calories))}
+                </text>
+              )}
+
               <text
                 x={x + 16}
-                y={h - 5}
+                y={h - 8}
                 textAnchor="middle"
-                fill={isToday ? "var(--color-ink)" : "var(--color-muted)"}
-                fontWeight={isToday ? "600" : "400"}
+                fill={isSelected ? "var(--color-accent)" : "var(--color-muted)"}
+                fontWeight={isSelected ? "600" : "400"}
                 fontSize="11"
                 className="font-mono bh-num"
               >
@@ -222,18 +350,33 @@ export function CalorieBarChart({
           );
         })}
       </svg>
+
+      {/* Tombol pilih hari (akses keyboard & target sentuh 44px) */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-        <span>Garis putus-putus: target {fmtID(target)} kkal</span>
-        <span className="inline-flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-2 rounded-[2px] bg-accent" />
-            <span>Hari ini</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-2 rounded-[2px] bg-fat" />
-            <span>Melebihi target</span>
-          </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block w-4 border-t-2 border-dashed border-accent" />
+          <span>Target {fmtID(target)} kkal</span>
         </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-[2px] border border-ink bg-accent" />
+            <span>Hari terpilih</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-[2px] bg-ink/30" />
+            <span>Sesuai target</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block size-2.5 rounded-[2px] bg-fat"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(255,255,255,0.4) 2px, rgba(255,255,255,0.4) 4px)",
+              }}
+            />
+            <span>Melebihi target (pola garis)</span>
+          </span>
+        </div>
       </div>
     </div>
   );
