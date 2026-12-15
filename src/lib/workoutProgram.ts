@@ -89,25 +89,25 @@ export const MODE_META: Record<
   }
 > = {
   hybrid: {
-    label: "Hybrid (Lari + Mesin)",
-    shortLabel: "Hybrid",
+    label: "Campuran (Lari + Kekuatan)",
+    shortLabel: "Campuran",
     effectBadge: "5 Hari Latihan · 2 Istirahat",
     tagline:
-      "Kombinasi sesi mesin gym & lari mudah + 1 pilihan sesi kualitas (Interval 1:1 atau Norwegian 4×4).",
+      "Kombinasi latihan kekuatan & lari santai + 1 sesi lari cepat mingguan (Lari-Jalan 1:1 atau Interval 4×4 Menit).",
   },
   strength: {
-    label: "Fokus Otot (Mesin Gym)",
+    label: "Fokus Otot (Kekuatan)",
     shortLabel: "Otot",
-    effectBadge: "Mesin Utama · 4–5 Hari Aktif",
+    effectBadge: "Kekuatan · 4–5 Hari Aktif",
     tagline:
-      "Latihan mesin gym (Upper/Lower) dengan set & repetisi sesuai level, plus 2 hari istirahat.",
+      "Latihan kekuatan tubuh atas dan bawah dengan set & repetisi sesuai level, plus 2 hari istirahat.",
   },
   endurance: {
     label: "Fokus Lari",
     shortLabel: "Lari",
-    effectBadge: "1 Interval/Minggu · Talk-Test",
+    effectBadge: "1 Sesi Cepat/Minggu · Santai",
     tagline:
-      "Mayoritas lari mudah (talk-test) + pilihan 1 sesi kualitas (Interval 1:1 atau Norwegian 4×4) & 2 hari istirahat.",
+      "Mayoritas lari santai (masih bisa mengobrol) + 1 sesi lari cepat mingguan & 2 hari istirahat.",
   },
 };
 
@@ -799,19 +799,19 @@ export function buildQualityRunSession(
     return {
       key: "quality_norwegian_4x4",
       kind: "norwegian_4x4",
-      title: "Norwegian 4×4 Interval",
-      shortTitle: "4×4",
+      title: "Interval 4×4 Menit",
+      shortTitle: "Interval 4×4",
       modality: "running",
       durationMinutes: 43,
       waterBonusMl: 600,
       hardSession: true,
       summaryId:
-        "4 × 4 menit keras tetapi terkendali (RPE 8/10, bukan sprint) diselingi 3 menit pemulihan aktif. Memiliki bukti kuat untuk peningkatan VO₂max.",
+        "4 × 4 menit lari cepat terkendali (usaha 8/10, bukan sprint) diselingi 3 menit jalan/joging santai.",
       runSegments: [
-        { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "RPE 2–3" },
-        { label: "4×4 Kerja", minutes: 16, zone: "tempo", rpe: "RPE 8/10" },
-        { label: "3m Pulih×3", minutes: 9, zone: "zone2", rpe: "RPE 3" },
-        { label: "Pendinginan", minutes: 8, zone: "cooldown", rpe: "RPE 2" },
+        { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "Santai (2–3/10)" },
+        { label: "4×4 Cepat", minutes: 16, zone: "tempo", rpe: "Usaha 8/10" },
+        { label: "3m Pulih×3", minutes: 9, zone: "zone2", rpe: "Ringan (3/10)" },
+        { label: "Pendinginan", minutes: 8, zone: "cooldown", rpe: "Santai (2/10)" },
       ],
       timerSteps: buildIntervalSteps(
         4,
@@ -837,10 +837,10 @@ export function buildQualityRunSession(
         },
         {
           slug,
-          name: "Norwegian 4×4 (4 × 4 mnt / 3 mnt pulih)",
+          name: "Interval 4×4 Menit (4 × 4 mnt / 3 mnt pulih)",
           sets: 4,
-          reps: "4m kerja / 3m jog ringan",
-          rir: "RPE 8/10 (Terkendali)",
+          reps: "4m cepat / 3m jog ringan",
+          rir: "Usaha 8/10 (Terkendali)",
           tempo: "Ritme Stabil",
           cueId: "Jaga usaha keras tetapi terkendali (tidak perlu sprint); akhiri bila bentuk lari memburuk.",
           muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
@@ -866,8 +866,8 @@ export function buildQualityRunSession(
   return {
     key: "quality_interval_1_1",
     kind: "run_walk_intervals",
-    title: `Interval 1:1 (${rounds} Putaran)`,
-    shortTitle: `1:1 ×${rounds}`,
+    title: `Lari-Jalan 1:1 (${rounds} Putaran)`,
+    shortTitle: `Lari-Jalan ×${rounds}`,
     modality: "running",
     durationMinutes: 15 + rounds * 2,
     waterBonusMl: 500,
@@ -875,10 +875,10 @@ export function buildQualityRunSession(
     summaryId:
       "1 menit lari cepat terkendali (bukan sprint maksimal) + 1 menit jalan pemulihan. Opsi interval terstruktur; paling banyak 1 sesi keras per minggu.",
     runSegments: [
-      { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "RPE 2–3" },
-      { label: `Cepat ×${rounds}`, minutes: rounds, zone: "tempo", rpe: "RPE 7/10" },
-      { label: `Jalan ×${rounds}`, minutes: rounds, zone: "zone2", rpe: "RPE 2" },
-      { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
+      { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "Santai (2–3/10)" },
+      { label: `Cepat ×${rounds}`, minutes: rounds, zone: "tempo", rpe: "Usaha 7/10" },
+      { label: `Jalan ×${rounds}`, minutes: rounds, zone: "zone2", rpe: "Santai (2/10)" },
+      { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "Santai (2/10)" },
     ],
     timerSteps: buildIntervalSteps(
       rounds,
@@ -904,10 +904,10 @@ export function buildQualityRunSession(
       },
       {
         slug,
-        name: `Interval 1:1 (${rounds} Putaran)`,
+        name: `Lari-Jalan 1:1 (${rounds} Putaran)`,
         sets: rounds,
         reps: "1m cepat / 1m jalan",
-        rir: "RPE 7/10 (Terkontrol)",
+        rir: "Usaha 7/10 (Terkontrol)",
         tempo: "Ritme Stabil",
         cueId: "Cepat terkendali, bukan sprint maksimal; jaga postur tetap tegak.",
         muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
@@ -1081,8 +1081,8 @@ export function plannedSessionForWeekday(
       base = {
         key: "hybrid_machine_a",
         kind: "machine_strength",
-        title: "Mesin Full Body A",
-        shortTitle: "Mesin A",
+        title: "Latihan Tubuh Penuh A",
+        shortTitle: "Latihan A",
         modality: "strength",
         durationMinutes: 45,
         waterBonusMl: 400,
@@ -1096,15 +1096,15 @@ export function plannedSessionForWeekday(
         "25–30 menit",
         28,
         preferLowImpact,
-        "Easy Run",
-        "Lari Mudah (Talk-Test)",
+        "Lari Santai",
+        "Lari Santai (Masih Bisa Mengobrol)",
       );
     } else if (weekdayIdx === 3) {
       base = {
         key: "hybrid_machine_b",
         kind: "machine_strength",
-        title: "Mesin Full Body B",
-        shortTitle: "Mesin B",
+        title: "Latihan Tubuh Penuh B",
+        shortTitle: "Latihan B",
         modality: "strength",
         durationMinutes: 45,
         waterBonusMl: 400,
@@ -1125,8 +1125,8 @@ export function plannedSessionForWeekday(
         "20–25 menit",
         22,
         preferLowImpact,
-        "Pulih/Easy",
-        "Lari Mudah Singkat / Pemulihan Aktif",
+        "Lari Ringan",
+        "Lari Santai Singkat / Pemulihan Aktif",
       );
     } else {
       // Senin (0) & Jumat (4) = 2 Hari Istirahat

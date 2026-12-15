@@ -1832,8 +1832,12 @@ export default function DashboardClient() {
                   <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Langkah</span>
-                      <span className="text-xs font-mono text-muted bh-num">
+                      <span
+                        title="Menit gerak aktif: olahraga sedang (1×) + olahraga berat (2×)"
+                        className="inline-flex items-center gap-1 text-xs font-mono text-muted bh-num"
+                      >
                         {azm} mnt aktif
+                        <Info size={12} aria-hidden="true" />
                       </span>
                     </div>
                     <div className="space-y-2">
@@ -2702,7 +2706,7 @@ export default function DashboardClient() {
               </h2>
               <div className="flex items-center justify-between gap-3 rounded-well border border-rule bg-paper px-3.5 py-3">
                 <Label htmlFor="daily-enabled-switch" className="cursor-pointer">
-                  Kirim ringkasan harian dan Morning Coach
+                  Kirim ringkasan harian dan Ringkasan Pagi
                 </Label>
                 <Switch
                   id="daily-enabled-switch"
