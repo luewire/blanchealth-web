@@ -827,7 +827,16 @@ export function TodayProgramCard({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-rule pt-3 text-[11px] text-muted">
         <span>
           Panduan kebugaran umum berbasis literatur ilmiah, bukan nasihat medis.
-          Ilustrasi gerakan:{" "}
+          Animasi:{" "}
+          <a
+            href="https://gymvisual.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline hover:text-ink"
+          >
+            © Gym visual
+          </a>
+          {" · "}
           <a
             href="https://github.com/bryllim/workout-guide"
             target="_blank"

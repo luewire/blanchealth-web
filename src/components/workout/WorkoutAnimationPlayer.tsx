@@ -20,6 +20,53 @@ interface WorkoutAnimationPlayerProps {
 
 const FRAME_SEQUENCE = [1, 2, 3, 2] as const;
 
+const GIF_SLUGS = new Set([
+  "bench-press",
+  "incline-bench-press",
+  "barbell-row",
+  "overhead-press",
+  "plank",
+  "machine-chest-press",
+  "pec-deck",
+  "lat-pulldown",
+  "seated-row",
+  "machine-shoulder-press",
+  "cable-lateral-raise",
+  "face-pull",
+  "tricep-pushdown",
+  "dumbbell-bench-press",
+  "one-arm-dumbbell-row",
+  "seated-dumbbell-press",
+  "dead-bug",
+  "push-up",
+  "incline-push-up",
+  "doorway-row",
+  "towel-row",
+  "pike-push-up",
+  "squat",
+  "romanian-deadlift",
+  "walking-lunge",
+  "standing-calf-raise",
+  "leg-press",
+  "hack-squat",
+  "leg-extension",
+  "seated-leg-curl",
+  "goblet-squat",
+  "dumbbell-romanian-deadlift",
+  "calf-raise",
+  "single-leg-calf-raise",
+  "glute-bridge-march",
+  "hip-thrust",
+  "step-up",
+  "cycling",
+  "treadmill-incline-walk",
+  "high-knees",
+  "leg-swings-stretch",
+  "worlds-greatest-stretch",
+  "wall-calf-stretch",
+  "kneeling-hip-flexor-stretch",
+]);
+
 function parseTempoDurationsMs(tempo: string): [number, number, number, number] {
   const parts = tempo.split("-").map((n) => Number(n.trim()));
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n) && n >= 0)) {
@@ -66,6 +113,10 @@ export function WorkoutAnimationPlayer({
   const [runView, setRunView] = useState<"pace" | "timer" | "form">(
     isRunCore ? "pace" : "form",
   );
+  const hasGif = GIF_SLUGS.has(move.slug);
+  const [visualStyle, setVisualStyle] = useState<"gif" | "steps">(
+    hasGif ? "gif" : "steps",
+  );
   const [timerIdx, setTimerIdx] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerRemainingSec, setTimerRemainingSec] = useState(
@@ -75,6 +126,7 @@ export function WorkoutAnimationPlayer({
   useEffect(() => {
     setStepIdx(0);
     setManualFrame(null);
+    setVisualStyle(GIF_SLUGS.has(move.slug) ? "gif" : "steps");
     setTimerIdx(0);
     setTimerRunning(false);
     setTimerRemainingSec(timerSteps?.[0]?.durationSec ?? 60);
@@ -160,45 +212,74 @@ export function WorkoutAnimationPlayer({
           </p>
         </div>
 
-        {runSegments && runSegments.length > 0 && isRunCore && (
-          <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setRunView("pace")}
-              className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
-                runView === "pace"
-                  ? "bg-accent text-accent-ink"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              Zona
-            </button>
-            {timerSteps && timerSteps.length > 0 && (
+        <div className="flex items-center gap-1.5">
+          {hasGif && (!isRunCore || runView === "form") && (
+            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
               <button
                 type="button"
-                onClick={() => setRunView("timer")}
-                className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
-                  runView === "timer"
+                onClick={() => setVisualStyle("gif")}
+                className={`rounded-full px-2 py-0.5 font-medium transition-colors ${
+                  visualStyle === "gif"
                     ? "bg-accent text-accent-ink"
                     : "text-muted hover:text-ink"
                 }`}
               >
-                Timer
+                Animasi
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setRunView("form")}
-              className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
-                runView === "form"
-                  ? "bg-accent text-accent-ink"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              Postur
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => setVisualStyle("steps")}
+                className={`rounded-full px-2 py-0.5 font-medium transition-colors ${
+                  visualStyle === "steps"
+                    ? "bg-accent text-accent-ink"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                3-Step
+              </button>
+            </div>
+          )}
+
+          {runSegments && runSegments.length > 0 && isRunCore && (
+            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setRunView("pace")}
+                className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
+                  runView === "pace"
+                    ? "bg-accent text-accent-ink"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                Zona
+              </button>
+              {timerSteps && timerSteps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRunView("timer")}
+                  className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
+                    runView === "timer"
+                      ? "bg-accent text-accent-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Timer
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRunView("form")}
+                className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
+                  runView === "form"
+                    ? "bg-accent text-accent-ink"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                Postur
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Preload 3 frames invisibly so transitions never flicker */}
@@ -346,6 +427,20 @@ export function WorkoutAnimationPlayer({
             >
               Lihat siluet gerak →
             </button>
+          </div>
+        </div>
+      ) : hasGif && visualStyle === "gif" ? (
+        <div className="relative flex h-52 sm:h-56 w-full items-center justify-center overflow-hidden rounded-well border border-rule bg-white">
+          <img
+            src={`/workout-gifs/${move.slug}.gif`}
+            alt={`Animasi gerakan ${move.name}`}
+            width={180}
+            height={180}
+            className="h-44 w-44 sm:h-48 sm:w-48 object-contain"
+          />
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white/90 px-2.5 py-1 text-[11px] text-neutral-800 backdrop-blur-xs">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+            <span className="font-medium">Tempo {move.tempo}</span>
           </div>
         </div>
       ) : (
