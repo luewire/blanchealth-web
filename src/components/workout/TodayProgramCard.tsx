@@ -13,6 +13,7 @@ import {
   Info,
   Moon,
   Settings2,
+  SkipForward,
   UserCheck,
 } from "lucide-react";
 import type {
@@ -24,10 +25,12 @@ import type {
 import { fmtDuration, fmtID } from "@/lib/utils";
 import {
   EQUIPMENT_META,
+  type ExperienceLevel,
+  type IntervalVariant,
   MODE_META,
-  type RunningLevel,
+  type PainReported,
+  type SessionStatus,
   buildWeekSchedule,
-  detectRecentHardSession48h,
   roundProtein5g,
 } from "@/lib/workoutProgram";
 import { Badge } from "@/components/ui/badge";
@@ -54,13 +57,13 @@ interface TodayProgramCardProps {
   summaries: DailySummary[];
   hasGoogleHealthConnected: boolean;
   localReadinessByDate: Record<string, WorkoutReadiness>;
-  localCompletedByDate: Record<string, boolean | undefined>;
+  localStatusByDate: Record<string, SessionStatus | undefined>;
   onChangeMode: (mode: WorkoutMode) => void;
   onChangeEquipment: (eq: WorkoutEquipment) => void;
   onChangeReadiness: (dateStr: string, readiness: WorkoutReadiness) => void;
-  onToggleCompleted: (
+  onSetSessionStatus: (
     dateStr: string,
-    completed: boolean,
+    status: SessionStatus,
     sessionKey: string,
     sessionTitle: string,
   ) => void;
@@ -85,13 +88,13 @@ export function TodayProgramCard({
   targetProtein,
   waterNow,
   summaries,
-  hasGoogleHealthConnected,
+  hasGoogleHealthConnected: _hasGoogleHealthConnected,
   localReadinessByDate,
-  localCompletedByDate,
+  localStatusByDate,
   onChangeMode,
   onChangeEquipment,
   onChangeReadiness,
-  onToggleCompleted,
+  onSetSessionStatus,
   onQuickAddWater,
   onOpenTargetSettings,
   onDisableProgram,
@@ -103,11 +106,10 @@ export function TodayProgramCard({
     "session",
   );
   const [swapIndices, setSwapIndices] = useState<Record<string, number>>({});
-  const [runWeek, setRunWeek] = useState<number>(1);
-  const [runLevel, setRunLevel] = useState<RunningLevel>("intermediate");
-  const [painLevel, setPainLevel] = useState<"none" | "mild" | "bothersome">(
-    "none",
-  );
+  const [intervalVariant, setIntervalVariant] =
+    useState<IntervalVariant>("run_walk_1_1");
+  const [experience, setExperience] = useState<ExperienceLevel>("regular");
+  const [painReported, setPainReported] = useState<PainReported>("none");
   const [sessionRpe, setSessionRpe] = useState<number>(7);
 
   useEffect(() => {
@@ -124,13 +126,13 @@ export function TodayProgramCard({
           equipment,
           daysPerWeek,
           preferLowImpact,
-          runWeek,
-          runLevel,
-          hasPainFlag: painLevel === "bothersome",
+          intervalVariant,
+          experience,
+          hasPainFlag: painReported === "interfering",
         },
         summaries,
         localReadinessByDate,
-        localCompletedByDate,
+        localStatusByDate,
       ),
     [
       activeDate,
@@ -138,12 +140,12 @@ export function TodayProgramCard({
       equipment,
       daysPerWeek,
       preferLowImpact,
-      runWeek,
-      runLevel,
-      painLevel,
+      intervalVariant,
+      experience,
+      painReported,
       summaries,
       localReadinessByDate,
-      localCompletedByDate,
+      localStatusByDate,
     ],
   );
 
@@ -181,10 +183,6 @@ export function TodayProgramCard({
   const safeMoveIdx =
     selectedMoveIdx < resolvedMoves.length ? selectedMoveIdx : 0;
   const activeMove = resolvedMoves[safeMoveIdx] ?? resolvedMoves[0];
-  const recentHard48h = useMemo(
-    () => detectRecentHardSession48h(summaries, activeDayPlan.localDate),
-    [summaries, activeDayPlan.localDate],
-  );
 
   const isLowSleep =
     typeof activeDateSleepMinutes === "number" &&
@@ -355,80 +353,79 @@ export function TodayProgramCard({
         })}
       </div>
 
-      {/* Baris 2b: Kontrol Rotasi Lari 8 Minggu (khusus mode Lari & Hybrid) */}
-      {(mode === "endurance" || mode === "hybrid") && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-ink">Rotasi Program Lari:</span>
-            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
-              {(
-                [
-                  { id: "intermediate", label: "Terbiasa (1:1 & 4×4)" },
-                  { id: "beginner", label: "Pemula (Jalan-Jog)" },
-                ] as const
-              ).map((lvl) => (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  onClick={() => setRunLevel(lvl.id)}
-                  className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
-                    runLevel === lvl.id
-                      ? "bg-accent text-accent-ink"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {lvl.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1 overflow-x-auto">
-            <span className="text-[11px] text-muted mr-1">Minggu:</span>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((w) => (
+      {/* Baris 2b: Preferensi Pengalaman & Pilihan Sesi Interval (tanpa memaksa rotasi) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-ink">Pengalaman:</span>
+          <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
+            {(
+              [
+                { id: "beginner", label: "Pemula" },
+                { id: "returning", label: "Kembali" },
+                { id: "regular", label: "Terbiasa" },
+              ] as const
+            ).map((lvl) => (
               <button
-                key={w}
+                key={lvl.id}
                 type="button"
-                onClick={() => setRunWeek(w)}
-                className={`size-6 rounded-full font-mono text-[11px] font-semibold transition-colors bh-num ${
-                  runWeek === w
+                onClick={() => setExperience(lvl.id)}
+                className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                  experience === lvl.id
                     ? "bg-accent text-accent-ink"
-                    : w === 4 || w === 6 || w === 8
-                      ? "border border-rule bg-paper-3 text-muted hover:text-ink"
-                      : "border border-rule bg-paper-2 text-ink-2 hover:text-ink"
+                    : "text-muted hover:text-ink"
                 }`}
-                title={
-                  w === 5 || w === 7
-                    ? `Minggu ${w}: Norwegian 4×4`
-                    : w === 4 || w === 6 || w === 8
-                      ? `Minggu ${w}: Minggu Ringan / Pemulihan`
-                      : `Minggu ${w}: Interval 1:1`
-                }
               >
-                {w}
+                {lvl.label}
               </button>
             ))}
           </div>
         </div>
-      )}
 
-      {/* Peringatan 48 jam bila baru latihan keras & hari ini dijadwalkan sesi keras */}
-      {recentHard48h && session.isHardSession && activeDayPlan.readiness === "full" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-accent/35 bg-accent-soft/45 px-3.5 py-2.5 text-xs text-ink">
+        {(mode === "endurance" || mode === "hybrid") && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-muted">Sesi Kualitas:</span>
+            <div className="inline-flex rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]">
+              {(
+                [
+                  { id: "run_walk_1_1", label: "Interval 1:1" },
+                  { id: "norwegian_4x4", label: "Norwegian 4×4" },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setIntervalVariant(v.id)}
+                  className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                    intervalVariant === v.id
+                      ? "bg-accent text-accent-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Saran berhenti / ganti sesi bila pengguna melaporkan nyeri mengganggu */}
+      {painReported === "interfering" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-error/35 bg-error-soft px-3.5 py-2.5 text-xs text-ink">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={14} className="shrink-0 text-accent" />
+            <AlertTriangle size={14} className="shrink-0 text-error" />
             <span>
-              Latihan keras terdeteksi dalam 48 jam terakhir. Disarankan ubah
-              sesi hari ini ke <strong>Ringan (Lari Mudah)</strong> atau{" "}
-              <strong>Istirahat</strong> agar tidak overuse.
+              Nyeri mengganggu dilaporkan — disarankan hentikan atau ganti sesi
+              ke aktivitas ringan, dan konsultasikan ke tenaga kesehatan bila
+              keluhan menetap.
             </span>
           </div>
           <button
             type="button"
-            onClick={() => onChangeReadiness(activeDayPlan.localDate, "light")}
-            className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-ink"
+            onClick={() => onChangeReadiness(activeDayPlan.localDate, "recovery")}
+            className="rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink"
           >
-            Ubah ke Lari Mudah
+            Ganti ke Mobilitas
           </button>
         </div>
       )}
@@ -659,26 +656,22 @@ export function TodayProgramCard({
             })}
           </ul>
 
-          {/* Penyelesaian Sesi (Auto-Wearable + 1-Tap Manual + Check-in Usaha & Nyeri) */}
+          {/* Pelaksanaan Sesi: Selesai / Lewati (Terpisah dari Data Rencana) */}
           <div className="space-y-2 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {activeDayPlan.completed ? (
+              {activeDayPlan.status === "completed" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-ink">
                     <CheckCircle2 size={14} className="text-accent" />
-                    Selesai
-                    {activeDayPlan.completedSource === "google_health" ||
-                    activeDayPlan.completedSource === "wearable"
-                      ? " (otomatis dari Fitbit / Google Health)"
-                      : " (dicentang)"}
+                    Selesai dicatat
                   </span>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() =>
-                      onToggleCompleted(
+                      onSetSessionStatus(
                         activeDayPlan.localDate,
-                        false,
+                        "planned",
                         session.key,
                         session.title,
                       )
@@ -687,25 +680,62 @@ export function TodayProgramCard({
                     Batalkan
                   </Button>
                 </div>
+              ) : activeDayPlan.status === "skipped" ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper-3 px-3 py-1.5 text-xs font-medium text-muted">
+                    <SkipForward size={13} />
+                    Dilewati (jadwal lain tetap aman)
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      onSetSessionStatus(
+                        activeDayPlan.localDate,
+                        "planned",
+                        session.key,
+                        session.title,
+                      )
+                    }
+                  >
+                    Kembalikan
+                  </Button>
+                </div>
               ) : session.modality !== "rest" ? (
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() =>
-                    onToggleCompleted(
-                      activeDayPlan.localDate,
-                      true,
-                      session.key,
-                      session.title,
-                    )
-                  }
-                >
-                  <Check size={14} />
-                  Tandai Sesi Selesai
-                </Button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() =>
+                      onSetSessionStatus(
+                        activeDayPlan.localDate,
+                        "completed",
+                        session.key,
+                        session.title,
+                      )
+                    }
+                  >
+                    <Check size={14} />
+                    Selesai
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      onSetSessionStatus(
+                        activeDayPlan.localDate,
+                        "skipped",
+                        session.key,
+                        session.title,
+                      )
+                    }
+                  >
+                    Lewati
+                  </Button>
+                </div>
               ) : (
                 <span className="text-xs text-muted">
-                  Hari pemulihan aktif — lakukan peregangan ringan bila sempat.
+                  Hari istirahat (2 hari per siklus 7 hari).
                 </span>
               )}
 
@@ -743,17 +773,17 @@ export function TodayProgramCard({
                     [
                       { id: "none", label: "Tidak ada" },
                       { id: "mild", label: "Ringan" },
-                      { id: "bothersome", label: "Mengganggu" },
+                      { id: "interfering", label: "Mengganggu" },
                     ] as const
                   ).map((p) => (
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setPainLevel(p.id)}
+                      onClick={() => setPainReported(p.id)}
                       className={`rounded-full px-2 py-0.5 font-medium transition-colors ${
-                        painLevel === p.id
-                          ? p.id === "bothersome"
-                            ? "bg-danger text-white"
+                        painReported === p.id
+                          ? p.id === "interfering"
+                            ? "bg-error text-white"
                             : "bg-accent text-accent-ink"
                           : "bg-paper-2 text-muted hover:text-ink"
                       }`}
@@ -769,9 +799,7 @@ export function TodayProgramCard({
           <p className="flex items-start gap-1.5 text-[11px] text-muted">
             <Info size={12} className="mt-0.5 shrink-0" />
             <span>
-              {hasGoogleHealthConnected
-                ? "Deteksi latihan otomatis aktif dari Fitbit / Google Health; pengguna Whoop, Garmin, atau latihan tanpa jam bisa memakai tombol Tandai Sesi Selesai atau /program done di Telegram."
-                : "Hubungkan Fitbit / Google Health untuk deteksi sesi otomatis, atau gunakan tombol Tandai Sesi Selesai (tersinkron dengan /program di Telegram)."}
+              Data rencana dan pelaksanaan dipisah: perubahan mode atau melewatkan sesi tidak menghapus riwayat ataupun memutus streak, dan data wearable tidak mengubah status program secara otomatis.
             </span>
           </p>
         </div>

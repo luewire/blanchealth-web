@@ -42,6 +42,7 @@ import {
 import {
   EQUIPMENT_META,
   MODE_META,
+  type SessionStatus,
   baselineWaterMl,
   computeSmoothedWeight,
   roundProtein5g,
@@ -500,8 +501,8 @@ export default function DashboardClient() {
   const [localReadinessByDate, setLocalReadinessByDate] = useState<
     Record<string, WorkoutReadiness>
   >({});
-  const [localCompletedByDate, setLocalCompletedByDate] = useState<
-    Record<string, boolean | undefined>
+  const [localStatusByDate, setLocalStatusByDate] = useState<
+    Record<string, SessionStatus | undefined>
   >({});
 
   // Source priorities per metric
@@ -877,7 +878,7 @@ export default function DashboardClient() {
   async function handleSetWorkoutDayState(opts: {
     localDate: string;
     readiness?: WorkoutReadiness;
-    completed?: boolean;
+    status?: SessionStatus;
     sessionKey?: string;
     sessionTitle?: string;
   }) {
@@ -888,10 +889,10 @@ export default function DashboardClient() {
         [opts.localDate]: opts.readiness!,
       }));
     }
-    if (opts.completed !== undefined) {
-      setLocalCompletedByDate((prev) => ({
+    if (opts.status !== undefined) {
+      setLocalStatusByDate((prev) => ({
         ...prev,
-        [opts.localDate]: opts.completed,
+        [opts.localDate]: opts.status,
       }));
     }
     if (demoMode) return;
@@ -901,7 +902,12 @@ export default function DashboardClient() {
         externalAuthId: authId,
         localDate: opts.localDate,
         readiness: opts.readiness,
-        completed: opts.completed,
+        completed:
+          opts.status === "completed"
+            ? true
+            : opts.status !== undefined
+              ? false
+              : undefined,
         sessionKey: opts.sessionKey,
         sessionTitle: opts.sessionTitle,
       });
@@ -2279,7 +2285,7 @@ export default function DashboardClient() {
                   summaries={state.summaries}
                   hasGoogleHealthConnected={ghOk}
                   localReadinessByDate={localReadinessByDate}
-                  localCompletedByDate={localCompletedByDate}
+                  localStatusByDate={localStatusByDate}
                   onChangeMode={(m) => applyWorkoutSettingsPatch({ mode: m })}
                   onChangeEquipment={(eq) =>
                     applyWorkoutSettingsPatch({ equipment: eq })
@@ -2287,10 +2293,10 @@ export default function DashboardClient() {
                   onChangeReadiness={(dateStr, readiness) =>
                     handleSetWorkoutDayState({ localDate: dateStr, readiness })
                   }
-                  onToggleCompleted={(dateStr, completed, sessionKey, sessionTitle) =>
+                  onSetSessionStatus={(dateStr, status, sessionKey, sessionTitle) =>
                     handleSetWorkoutDayState({
                       localDate: dateStr,
-                      completed,
+                      status,
                       sessionKey,
                       sessionTitle,
                     })

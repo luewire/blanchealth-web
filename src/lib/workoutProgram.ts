@@ -6,7 +6,18 @@ import type {
   WorkoutReadiness,
 } from "@/lib/convexClient";
 
-export type RunningLevel = "beginner" | "intermediate";
+export type TrainingMode = "hybrid" | "strength_machines" | "running";
+export type ExperienceLevel = "beginner" | "returning" | "regular";
+export type IntervalVariant = "run_walk_1_1" | "norwegian_4x4";
+export type SessionKind =
+  | "machine_strength"
+  | "easy_run"
+  | "run_walk_intervals"
+  | "norwegian_4x4"
+  | "mobility"
+  | "rest";
+export type SessionStatus = "planned" | "completed" | "skipped" | "replaced";
+export type PainReported = "none" | "mild" | "interfering";
 
 export interface PlannedMove {
   slug: string;
@@ -42,13 +53,14 @@ export interface IntervalTimerStep {
 
 export interface PlannedSession {
   key: string;
+  kind: SessionKind;
   title: string;
   shortTitle: string;
   modality: "strength" | "running" | "recovery" | "rest";
   durationMinutes: number;
   waterBonusMl: number;
   summaryId: string;
-  isHardSession?: boolean;
+  hardSession: boolean;
   moves: PlannedMove[];
   runSegments?: RunSegment[];
   timerSteps?: IntervalTimerStep[];
@@ -61,6 +73,7 @@ export interface WeekDayPlan {
   dayMedium: string; // Sen, Sel, Rab...
   isToday: boolean;
   session: PlannedSession;
+  status: SessionStatus;
   completed: boolean;
   completedSource?: string;
   readiness: WorkoutReadiness;
@@ -76,25 +89,25 @@ export const MODE_META: Record<
   }
 > = {
   hybrid: {
-    label: "Hybrid (Lari + Beban)",
+    label: "Hybrid (Lari + Mesin)",
     shortLabel: "Hybrid",
-    effectBadge: "Hipertrofi ES ≈0,85 + Interval 1:1 / 4×4",
+    effectBadge: "5 Hari Latihan · 2 Istirahat",
     tagline:
-      "Kombinasi latihan beban (barbel + mesin) & program lari 8 minggu (Interval 1:1, Norwegian 4×4, & Easy Run).",
+      "Kombinasi sesi mesin gym & lari mudah + 1 pilihan sesi kualitas (Interval 1:1 atau Norwegian 4×4).",
   },
   strength: {
-    label: "Fokus Otot (Strength)",
+    label: "Fokus Otot (Mesin Gym)",
     shortLabel: "Otot",
-    effectBadge: "Hipertrofi Tertinggi ES ≈1,23",
+    effectBadge: "Mesin Utama · 4–5 Hari Aktif",
     tagline:
-      "Rentang praktis 10–20 set/otot/minggu, variasi barbel & mesin/cable, 1–2 RIR, & protein 1,6 g/kg.",
+      "Latihan mesin gym (Upper/Lower) dengan set & repetisi sesuai level, plus 2 hari istirahat.",
   },
   endurance: {
-    label: "Lari (Endurance)",
+    label: "Fokus Lari",
     shortLabel: "Lari",
-    effectBadge: "Rotasi 8 Minggu: Interval 1:1 & 4×4",
+    effectBadge: "1 Interval/Minggu · Talk-Test",
     tagline:
-      "Maksimal 1 sesi kualitas/minggu (Interval 1:1 & Norwegian 4×4) + lari mudah ngobrol & versi pemula.",
+      "Mayoritas lari mudah (talk-test) + pilihan 1 sesi kualitas (Interval 1:1 atau Norwegian 4×4) & 2 hari istirahat.",
   },
 };
 
@@ -102,7 +115,7 @@ export const EQUIPMENT_META: Record<
   WorkoutEquipment,
   { label: string; shortLabel: string }
 > = {
-  gym: { label: "Gym Lengkap (Barbel + Mesin)", shortLabel: "Gym" },
+  gym: { label: "Mesin Gym & Cable", shortLabel: "Mesin Gym" },
   dumbbell: { label: "Dumbbell Saja", shortLabel: "Dumbbell" },
   home: { label: "Rumah / Tanpa Alat", shortLabel: "Rumah" },
 };
@@ -170,89 +183,87 @@ export function computeSmoothedWeight(
   return null;
 }
 
-function upperAMoves(eq: WorkoutEquipment): PlannedMove[] {
+function machineUpperAMoves(eq: WorkoutEquipment, sets = 3): PlannedMove[] {
   if (eq === "gym") {
     return [
       {
-        slug: "bench-press",
-        name: "Barbell Bench Press",
-        sets: 3,
-        reps: "6–10 rep",
-        rir: "1–2 RIR",
+        slug: "machine-chest-press",
+        name: "Machine Chest Press",
+        sets,
+        reps: "8–12 rep",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "2-1-2",
-        cueId:
-          "Turunkan bar terkontrol ke dada bawah, dorong penuh sambil buang napas.",
+        cueId: "Dorong pegangan mesin terkontrol ke depan, jaga bahu tetap menempel bantalan.",
         muscles: ["chest", "front-deltoids", "triceps"],
         alternatives: [
           {
-            slug: "machine-chest-press",
-            name: "Machine Chest Press",
-            cueId: "Dorong pegangan mesin ke depan tanpa mengunci siku keras; kontrol saat kembali.",
-            muscles: ["chest", "front-deltoids", "triceps"],
-          },
-          {
             slug: "pec-deck",
             name: "Pec Deck Fly",
-            cueId: "Rapatkan lengan di depan dada dengan siku sedikit menekuk, rasakan regangan dada.",
+            cueId: "Rapatkan lengan di depan dada dengan siku sedikit menekuk.",
             muscles: ["chest", "front-deltoids"],
+          },
+          {
+            slug: "bench-press",
+            name: "Barbell Bench Press",
+            cueId: "Turunkan bar terkontrol ke dada bawah, dorong penuh.",
+            muscles: ["chest", "front-deltoids", "triceps"],
           },
         ],
       },
       {
-        slug: "lat-pulldown",
-        name: "Lat Pulldown (Cable)",
-        sets: 3,
+        slug: "seated-row",
+        name: "Seated Cable Row",
+        sets,
         reps: "8–12 rep",
-        rir: "1–2 RIR",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "2-1-2",
-        cueId: "Tarik palang ke dada atas dengan mengarahkan siku ke lantai, jaga dada tegak.",
-        muscles: ["upper-back", "biceps", "back-deltoids"],
+        cueId: "Tarik pegangan ke perut sambil merapatkan tulang belikat.",
+        muscles: ["upper-back", "trapezius", "biceps"],
         alternatives: [
           {
-            slug: "seated-row",
-            name: "Seated Cable Row",
-            cueId: "Tarik pegangan ke arah perut bawah sambil merapatkan tulang belikat.",
-            muscles: ["upper-back", "trapezius", "biceps"],
+            slug: "lat-pulldown",
+            name: "Lat Pulldown (Cable)",
+            cueId: "Tarik palang ke dada atas, arahkan siku ke lantai.",
+            muscles: ["upper-back", "biceps", "back-deltoids"],
           },
           {
             slug: "barbell-row",
             name: "Barbell Bent-Over Row",
-            cueId: "Jaga punggung netral ~45°, tarik siku mengarah ke pinggul.",
-            muscles: ["upper-back", "trapezius", "biceps", "back-deltoids"],
+            cueId: "Jaga punggung netral ~45°, tarik siku ke arah pinggul.",
+            muscles: ["upper-back", "trapezius", "biceps"],
           },
         ],
       },
       {
-        slug: "overhead-press",
-        name: "Overhead Shoulder Press",
-        sets: 3,
-        reps: "8–10 rep",
-        rir: "2 RIR",
+        slug: "machine-shoulder-press",
+        name: "Machine Shoulder Press",
+        sets,
+        reps: "8–12 rep",
+        rir: "Usaha opsional (2 RIR)",
         tempo: "2-0-2",
-        cueId:
-          "Kencangkan perut & glutes, dorong vertikal tanpa melengkungkan pinggang.",
-        muscles: ["front-deltoids", "triceps", "trapezius"],
+        cueId: "Sandarkan punggung rapat pada bantalan, dorong vertikal stabil.",
+        muscles: ["front-deltoids", "triceps"],
         alternatives: [
-          {
-            slug: "machine-shoulder-press",
-            name: "Machine Shoulder Press",
-            cueId: "Sandarkan punggung rapat pada bantalan, dorong vertikal dengan jalur stabil.",
-            muscles: ["front-deltoids", "triceps"],
-          },
           {
             slug: "cable-lateral-raise",
             name: "Cable Lateral Raise",
-            cueId: "Angkat kabel ke samping sejajar bahu dengan siku sedikit rileks.",
+            cueId: "Angkat kabel ke samping sejajar bahu dengan siku rileks.",
             muscles: ["front-deltoids", "back-deltoids"],
+          },
+          {
+            slug: "overhead-press",
+            name: "Overhead Shoulder Press",
+            cueId: "Kencangkan perut & dorong vertikal tanpa melengkungkan pinggang.",
+            muscles: ["front-deltoids", "triceps", "trapezius"],
           },
         ],
       },
       {
         slug: "tricep-pushdown",
         name: "Cable Tricep Pushdown",
-        sets: 3,
+        sets,
         reps: "10–14 rep",
-        rir: "1–2 RIR",
+        rir: "Terkontrol",
         tempo: "2-1-2",
         cueId: "Kunci siku di samping rusuk dan luruskan lengan penuh ke bawah.",
         muscles: ["triceps"],
@@ -260,7 +271,7 @@ function upperAMoves(eq: WorkoutEquipment): PlannedMove[] {
           {
             slug: "plank",
             name: "Forearm Plank",
-            cueId: "Tarik tulang rusuk ke bawah dan jaga garis lurus kepala–tumit.",
+            cueId: "Tarik tulang rusuk ke bawah dan jaga garis lurus tubuh.",
             muscles: ["abs", "obliques"],
           },
         ],
@@ -272,40 +283,37 @@ function upperAMoves(eq: WorkoutEquipment): PlannedMove[] {
       {
         slug: "dumbbell-bench-press",
         name: "Dumbbell Bench Press",
-        sets: 3,
+        sets,
         reps: "8–12 rep",
-        rir: "1–2 RIR",
-        tempo: "2-1-3",
-        cueId:
-          "Rentang gerak penuh di bawah, siku membentuk sudut ~45° dari bahu.",
+        rir: "Usaha opsional (1–2 RIR)",
+        tempo: "2-1-2",
+        cueId: "Turunkan dumbbell terkontrol sejajar dada, dorong penuh.",
         muscles: ["chest", "front-deltoids", "triceps"],
       },
       {
         slug: "one-arm-dumbbell-row",
         name: "One-Arm Dumbbell Row",
-        sets: 3,
+        sets,
         reps: "10–12 rep",
-        rir: "1–2 RIR",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "2-1-2",
-        cueId:
-          "Tarik beban ke arah saku celana dan tahan 1 detik di puncak kontraksi.",
+        cueId: "Tarik beban ke arah pinggul dan tahan 1 detik di puncak.",
         muscles: ["upper-back", "biceps", "back-deltoids"],
       },
       {
         slug: "seated-dumbbell-press",
         name: "Seated Dumbbell Press",
-        sets: 3,
+        sets,
         reps: "8–12 rep",
-        rir: "2 RIR",
+        rir: "Usaha opsional (2 RIR)",
         tempo: "2-0-2",
-        cueId:
-          "Turunkan sejajar telinga secara perlahan sebelum mendorong naik.",
+        cueId: "Turunkan sejajar telinga secara perlahan sebelum mendorong naik.",
         muscles: ["front-deltoids", "triceps"],
       },
       {
         slug: "dead-bug",
         name: "Dead Bug Core",
-        sets: 3,
+        sets,
         reps: "10 rep/sisi",
         rir: "Terkontrol",
         tempo: "2-1-2",
@@ -318,196 +326,115 @@ function upperAMoves(eq: WorkoutEquipment): PlannedMove[] {
     {
       slug: "push-up",
       name: "Push-Up (atau Incline)",
-      sets: 3,
+      sets,
       reps: "8–15 rep",
-      rir: "1–2 RIR",
-      tempo: "2-1-3",
-      cueId:
-        "Turunkan dada mendekati lantai dalam 3 detik, dorong penuh hingga belikat membuka.",
+      rir: "Terkontrol",
+      tempo: "2-1-2",
+      cueId: "Turunkan dada terkontrol, dorong penuh hingga belikat membuka.",
       muscles: ["chest", "front-deltoids", "triceps"],
     },
     {
       slug: "doorway-row",
       name: "Doorway / Towel Row",
-      sets: 3,
+      sets,
       reps: "10–15 rep",
-      rir: "1–2 RIR",
+      rir: "Terkontrol",
       tempo: "2-1-2",
-      cueId:
-        "Tarik dada mendekati tumpuan pintu/handuk dengan merapatkan tulang belikat.",
+      cueId: "Tarik dada mendekati tumpuan pintu/handuk dengan merapatkan belikat.",
       muscles: ["upper-back", "biceps", "back-deltoids"],
     },
     {
       slug: "pike-push-up",
       name: "Pike Push-Up",
-      sets: 3,
+      sets,
       reps: "8–12 rep",
-      rir: "2 RIR",
+      rir: "Terkontrol",
       tempo: "2-1-2",
-      cueId:
-        "Pinggul tinggi membentuk huruf V terbalik untuk menargetkan otot bahu.",
+      cueId: "Pinggul tinggi membentuk huruf V terbalik untuk bahu.",
       muscles: ["front-deltoids", "triceps", "trapezius"],
     },
     {
       slug: "plank",
       name: "Forearm Plank",
-      sets: 3,
+      sets,
       reps: "45 detik",
       rir: "Terkontrol",
       tempo: "Tahan",
-      cueId: "Kencangkan perut sambil menjaga napas tetap teratur.",
+      cueId: "Kencangkan perut sambil menjaga napas teratur.",
       muscles: ["abs", "obliques"],
     },
   ];
 }
 
-function lowerAMoves(eq: WorkoutEquipment, preferMachines = false): PlannedMove[] {
+function machineLowerAMoves(eq: WorkoutEquipment, sets = 3): PlannedMove[] {
   if (eq === "gym") {
-    if (preferMachines) {
-      return [
-        {
-          slug: "leg-press",
-          name: "Leg Press Machine",
-          sets: 3,
-          reps: "8–12 rep",
-          rir: "1–2 RIR",
-          tempo: "3-1-1",
-          cueId: "Turunkan beban dalam rentang gerak nyaman tanpa mengangkat bokong dari bantalan.",
-          muscles: ["quadriceps", "gluteal"],
-          alternatives: [
-            {
-              slug: "hack-squat",
-              name: "Hack Squat Machine",
-              cueId: "Turun dalam dengan punggung menempel rata pada sandaran untuk fokus quad.",
-              muscles: ["quadriceps", "gluteal"],
-            },
-            {
-              slug: "squat",
-              name: "Barbell Back Squat",
-              cueId: "Turun terkontrol 3 detik hingga paha minimal sejajar lantai.",
-              muscles: ["quadriceps", "gluteal", "adductor"],
-            },
-          ],
-        },
-        {
-          slug: "seated-leg-curl",
-          name: "Seated Leg Curl Machine",
-          sets: 3,
-          reps: "10–12 rep",
-          rir: "1–2 RIR",
-          tempo: "2-1-2",
-          cueId: "Tarik tumit ke belakang penuh dan tahan 1 detik sebelum kembali perlahan.",
-          muscles: ["hamstring"],
-          alternatives: [
-            {
-              slug: "romanian-deadlift",
-              name: "Romanian Deadlift",
-              cueId: "Dorong pinggul ke belakang hingga hamstring meregang.",
-              muscles: ["hamstring", "gluteal", "lower-back"],
-            },
-          ],
-        },
-        {
-          slug: "leg-extension",
-          name: "Leg Extension Machine",
-          sets: 3,
-          reps: "10–15 rep",
-          rir: "1–2 RIR",
-          tempo: "2-1-2",
-          cueId: "Luruskan lutut penuh di puncak dan turunkan beban secara terkontrol.",
-          muscles: ["quadriceps"],
-          alternatives: [
-            {
-              slug: "walking-lunge",
-              name: "Walking Lunge",
-              cueId: "Langkah stabil, dorong naik menggunakan tumit kaki depan.",
-              muscles: ["quadriceps", "gluteal"],
-            },
-          ],
-        },
-        {
-          slug: "standing-calf-raise",
-          name: "Standing Calf Raise",
-          sets: 3,
-          reps: "12–15 rep",
-          rir: "1 RIR",
-          tempo: "2-1-2",
-          cueId: "Tahan 1 detik di puncak jinjit dan regangkan penuh di bawah.",
-          muscles: ["calves"],
-        },
-      ];
-    }
-
     return [
       {
-        slug: "squat",
-        name: "Barbell Back Squat",
-        sets: 3,
-        reps: "6–10 rep",
-        rir: "1–2 RIR",
+        slug: "leg-press",
+        name: "Leg Press Machine",
+        sets,
+        reps: "8–12 rep",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "3-1-1",
-        cueId:
-          "Turun terkontrol 3 detik hingga paha minimal sejajar lantai, lutut searah ujung kaki.",
-        muscles: ["quadriceps", "gluteal", "adductor"],
+        cueId: "Dorong platform merata dari tumit dan telapak kaki tanpa mengunci lutut keras.",
+        muscles: ["quadriceps", "gluteal"],
         alternatives: [
-          {
-            slug: "leg-press",
-            name: "Leg Press Machine",
-            cueId: "Dorong platform penuh dengan telapak kaki menapak rata, lutut tidak terkunci keras.",
-            muscles: ["quadriceps", "gluteal"],
-          },
           {
             slug: "hack-squat",
             name: "Hack Squat Machine",
             cueId: "Turun terkontrol dengan punggung rata menempel bantalan mesin.",
             muscles: ["quadriceps", "gluteal"],
           },
-        ],
-      },
-      {
-        slug: "romanian-deadlift",
-        name: "Romanian Deadlift",
-        sets: 3,
-        reps: "8–10 rep",
-        rir: "2 RIR",
-        tempo: "3-1-1",
-        cueId:
-          "Dorong pinggul ke belakang hingga hamstring meregang, jaga bar dekat tulang kering.",
-        muscles: ["hamstring", "gluteal", "lower-back"],
-        alternatives: [
           {
-            slug: "seated-leg-curl",
-            name: "Seated Leg Curl Machine",
-            cueId: "Isolasi hamstring dengan tekukan penuh dan kontrol fase kembali.",
-            muscles: ["hamstring"],
+            slug: "squat",
+            name: "Barbell Back Squat",
+            cueId: "Turun terkontrol hingga paha minimal sejajar lantai.",
+            muscles: ["quadriceps", "gluteal", "adductor"],
           },
         ],
       },
       {
-        slug: "walking-lunge",
-        name: "Walking Lunge",
-        sets: 3,
-        reps: "10 rep/kaki",
-        rir: "2 RIR",
-        tempo: "2-0-2",
-        cueId:
-          "Langkah stabil, dorong naik menggunakan tumit dan telapak kaki depan.",
-        muscles: ["quadriceps", "gluteal"],
+        slug: "seated-leg-curl",
+        name: "Seated Leg Curl Machine",
+        sets,
+        reps: "10–12 rep",
+        rir: "Usaha opsional (1–2 RIR)",
+        tempo: "2-1-2",
+        cueId: "Tarik tumit ke belakang penuh dan tahan 1 detik sebelum kembali perlahan.",
+        muscles: ["hamstring"],
         alternatives: [
           {
-            slug: "leg-extension",
-            name: "Leg Extension Machine",
-            cueId: "Fokus kontraksi paha depan di puncak gerakan tanpa mengayun.",
-            muscles: ["quadriceps"],
+            slug: "romanian-deadlift",
+            name: "Romanian Deadlift",
+            cueId: "Dorong pinggul ke belakang hingga hamstring meregang.",
+            muscles: ["hamstring", "gluteal", "lower-back"],
+          },
+        ],
+      },
+      {
+        slug: "leg-extension",
+        name: "Leg Extension Machine",
+        sets,
+        reps: "10–15 rep",
+        rir: "Usaha opsional (2 RIR)",
+        tempo: "2-1-2",
+        cueId: "Luruskan lutut penuh di puncak dan turunkan beban perlahan.",
+        muscles: ["quadriceps"],
+        alternatives: [
+          {
+            slug: "walking-lunge",
+            name: "Walking Lunge",
+            cueId: "Langkah stabil, dorong naik menggunakan tumit kaki depan.",
+            muscles: ["quadriceps", "gluteal"],
           },
         ],
       },
       {
         slug: "standing-calf-raise",
-        name: "Standing Calf Raise",
-        sets: 3,
+        name: "Calf Raise Machine",
+        sets,
         reps: "12–15 rep",
-        rir: "1 RIR",
+        rir: "Terkontrol",
         tempo: "2-1-2",
         cueId: "Tahan 1 detik di puncak jinjit dan regangkan penuh di bawah.",
         muscles: ["calves"],
@@ -519,44 +446,41 @@ function lowerAMoves(eq: WorkoutEquipment, preferMachines = false): PlannedMove[
       {
         slug: "goblet-squat",
         name: "Dumbbell Goblet Squat",
-        sets: 3,
+        sets,
         reps: "8–12 rep",
-        rir: "1–2 RIR",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "3-1-1",
-        cueId:
-          "Pegang dumbbell rapat di depan dada, dada tegak dan turun dalam.",
+        cueId: "Pegang dumbbell rapat di depan dada, dada tegak dan turun dalam.",
         muscles: ["quadriceps", "gluteal"],
       },
       {
         slug: "dumbbell-romanian-deadlift",
         name: "Dumbbell Romanian Deadlift",
-        sets: 3,
+        sets,
         reps: "10–12 rep",
-        rir: "1–2 RIR",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "3-1-1",
-        cueId:
-          "Engsel di pinggul dengan punggung rata, rasakan tarikan paha belakang.",
+        cueId: "Engsel di pinggul dengan punggung rata, rasakan tarikan paha belakang.",
         muscles: ["hamstring", "gluteal", "lower-back"],
       },
       {
         slug: "walking-lunge",
         name: "Dumbbell Walking Lunge",
-        sets: 3,
+        sets,
         reps: "10 rep/kaki",
-        rir: "2 RIR",
+        rir: "Terkontrol",
         tempo: "2-0-2",
-        cueId:
-          "Jaga torso sedikit condong ke depan agar glutes & paha depan aktif.",
+        cueId: "Jaga torso stabil agar glutes & paha depan aktif.",
         muscles: ["quadriceps", "gluteal"],
       },
       {
         slug: "calf-raise",
         name: "Dumbbell Calf Raise",
-        sets: 3,
+        sets,
         reps: "12–15 rep",
-        rir: "1 RIR",
+        rir: "Terkontrol",
         tempo: "2-1-2",
-        cueId: "Rentang gerak penuh untuk memperkuat betis & tendon Achilles.",
+        cueId: "Rentang gerak penuh untuk memperkuat betis.",
         muscles: ["calves"],
       },
     ];
@@ -565,9 +489,9 @@ function lowerAMoves(eq: WorkoutEquipment, preferMachines = false): PlannedMove[
     {
       slug: "squat",
       name: "Tempo Bodyweight Squat",
-      sets: 3,
+      sets,
       reps: "12–18 rep",
-      rir: "1–2 RIR",
+      rir: "Terkontrol",
       tempo: "3-1-1",
       cueId: "Turun perlahan 3 detik dan tahan 1 detik di posisi bawah.",
       muscles: ["quadriceps", "gluteal"],
@@ -575,20 +499,19 @@ function lowerAMoves(eq: WorkoutEquipment, preferMachines = false): PlannedMove[
     {
       slug: "glute-bridge-march",
       name: "Glute Bridge March",
-      sets: 3,
+      sets,
       reps: "12 rep/sisi",
-      rir: "1–2 RIR",
+      rir: "Terkontrol",
       tempo: "2-1-2",
-      cueId:
-        "Kunci pinggul tetap sejajar tanpa turun saat mengangkat kaki bergantian.",
+      cueId: "Kunci pinggul tetap sejajar tanpa turun saat mengangkat kaki.",
       muscles: ["gluteal", "hamstring", "abs"],
     },
     {
       slug: "walking-lunge",
       name: "Reverse / Walking Lunge",
-      sets: 3,
+      sets,
       reps: "12 rep/kaki",
-      rir: "1–2 RIR",
+      rir: "Terkontrol",
       tempo: "2-1-2",
       cueId: "Kontrol lutut belakang mendekati lantai tanpa membentur.",
       muscles: ["quadriceps", "gluteal"],
@@ -596,182 +519,159 @@ function lowerAMoves(eq: WorkoutEquipment, preferMachines = false): PlannedMove[
     {
       slug: "single-leg-calf-raise",
       name: "Single-Leg Calf Raise",
-      sets: 3,
+      sets,
       reps: "12–15 rep/kaki",
-      rir: "1 RIR",
+      rir: "Terkontrol",
       tempo: "2-1-2",
-      cueId:
-        "Berpegangan ringan pada dinding untuk keseimbangan, jinjit maksimal.",
+      cueId: "Berpegangan ringan pada dinding, jinjit maksimal.",
       muscles: ["calves"],
     },
   ];
 }
 
-function fullBodyMoves(eq: WorkoutEquipment): PlannedMove[] {
+function machineFullBodyMoves(
+  eq: WorkoutEquipment,
+  variant: "A" | "B",
+  sets = 3,
+): PlannedMove[] {
   if (eq === "gym") {
+    if (variant === "A") {
+      return [
+        {
+          slug: "leg-press",
+          name: "Leg Press Machine",
+          sets,
+          reps: "8–12 rep",
+          rir: "Usaha opsional (2 RIR)",
+          tempo: "2-1-2",
+          cueId: "Dorong platform dengan kontrol penuh, cocok untuk menjaga kaki tetap segar.",
+          muscles: ["quadriceps", "gluteal"],
+          alternatives: [
+            {
+              slug: "hack-squat",
+              name: "Hack Squat Machine",
+              cueId: "Turun terkontrol dengan punggung menempel bantalan.",
+              muscles: ["quadriceps", "gluteal"],
+            },
+          ],
+        },
+        {
+          slug: "machine-chest-press",
+          name: "Machine Chest Press",
+          sets,
+          reps: "8–12 rep",
+          rir: "Usaha opsional (1–2 RIR)",
+          tempo: "2-1-2",
+          cueId: "Dorong stabil ke depan dan kontrol fase kembali.",
+          muscles: ["chest", "front-deltoids", "triceps"],
+          alternatives: [
+            {
+              slug: "pec-deck",
+              name: "Pec Deck Fly",
+              cueId: "Rapatkan lengan di depan dada secara terkontrol.",
+              muscles: ["chest", "front-deltoids"],
+            },
+          ],
+        },
+        {
+          slug: "seated-row",
+          name: "Seated Cable Row",
+          sets,
+          reps: "10–12 rep",
+          rir: "Usaha opsional (1–2 RIR)",
+          tempo: "2-1-2",
+          cueId: "Tarik ke arah perut atas dan rapatkan tulang belikat.",
+          muscles: ["upper-back", "biceps", "trapezius"],
+          alternatives: [
+            {
+              slug: "lat-pulldown",
+              name: "Lat Pulldown (Cable)",
+              cueId: "Tarik palang ke dada atas dengan bahu turun rileks.",
+              muscles: ["upper-back", "biceps"],
+            },
+          ],
+        },
+        {
+          slug: "plank",
+          name: "Core / Forearm Plank",
+          sets,
+          reps: "45 detik",
+          rir: "Terkontrol",
+          tempo: "Tahan",
+          cueId: "Kencangkan perut & jaga garis lurus kepala–tumit.",
+          muscles: ["abs", "obliques"],
+        },
+      ];
+    }
     return [
       {
-        slug: "machine-chest-press",
-        name: "Machine Chest Press",
-        sets: 3,
+        slug: "seated-leg-curl",
+        name: "Seated Leg Curl Machine",
+        sets,
+        reps: "10–12 rep",
+        rir: "Usaha opsional (1–2 RIR)",
+        tempo: "2-1-2",
+        cueId: "Tekuk lutut penuh ke belakang untuk menguatkan hamstring.",
+        muscles: ["hamstring"],
+        alternatives: [
+          {
+            slug: "leg-extension",
+            name: "Leg Extension Machine",
+            cueId: "Luruskan lutut penuh di puncak gerakan.",
+            muscles: ["quadriceps"],
+          },
+        ],
+      },
+      {
+        slug: "lat-pulldown",
+        name: "Lat Pulldown (Cable)",
+        sets,
         reps: "8–12 rep",
-        rir: "1–2 RIR",
+        rir: "Usaha opsional (1–2 RIR)",
         tempo: "2-1-2",
-        cueId: "Fokus kontraksi dada dengan jalur mesin yang stabil.",
-        muscles: ["chest", "front-deltoids", "triceps"],
-        alternatives: [
-          {
-            slug: "incline-bench-press",
-            name: "Incline Bench Press",
-            cueId: "Fokus dada atas & bahu depan dengan kontrol penuh.",
-            muscles: ["chest", "front-deltoids", "triceps"],
-          },
-        ],
-      },
-      {
-        slug: "seated-row",
-        name: "Seated Cable Row",
-        sets: 3,
-        reps: "10–12 rep",
-        rir: "1–2 RIR",
-        tempo: "2-1-2",
-        cueId: "Tarik pegangan ke arah ulu hati/perut atas, rapatkan tulang belikat.",
-        muscles: ["upper-back", "biceps", "trapezius"],
-        alternatives: [
-          {
-            slug: "barbell-row",
-            name: "Barbell Row",
-            cueId: "Tarik menggunakan siku, hindari mengayun pinggang.",
-            muscles: ["upper-back", "biceps", "trapezius"],
-          },
-        ],
-      },
-      {
-        slug: "leg-press",
-        name: "Leg Press / Hip Thrust",
-        sets: 3,
-        reps: "10–12 rep",
-        rir: "1–2 RIR",
-        tempo: "2-1-2",
-        cueId: "Dorong merata dari tumit dan telapak kaki sepanjang rentang gerak.",
-        muscles: ["quadriceps", "gluteal"],
-        alternatives: [
-          {
-            slug: "hip-thrust",
-            name: "Barbell Hip Thrust",
-            cueId: "Jaga dagu sedikit masuk dan peras glutes 1 detik di puncak.",
-            muscles: ["gluteal", "hamstring"],
-          },
-        ],
-      },
-      {
-        slug: "face-pull",
-        name: "Cable Face Pull",
-        sets: 3,
-        reps: "12–15 rep",
-        rir: "2 RIR",
-        tempo: "2-1-2",
-        cueId: "Tarik tali ke arah dahi/telinga untuk menjaga kesehatan bahu belakang.",
-        muscles: ["back-deltoids", "trapezius", "upper-back"],
-        alternatives: [
-          {
-            slug: "dead-bug",
-            name: "Dead Bug Core",
-            cueId: "Stabilitas inti tanpa mengangkat punggung bawah.",
-            muscles: ["abs", "obliques"],
-          },
-        ],
-      },
-    ];
-  }
-  if (eq === "dumbbell") {
-    return [
-      {
-        slug: "goblet-squat",
-        name: "Dumbbell Goblet Squat",
-        sets: 3,
-        reps: "10–12 rep",
-        rir: "1–2 RIR",
-        tempo: "2-1-2",
-        cueId: "Jaga tekanan merata di seluruh telapak kaki.",
-        muscles: ["quadriceps", "gluteal"],
-      },
-      {
-        slug: "dumbbell-bench-press",
-        name: "Dumbbell Bench Press",
-        sets: 3,
-        reps: "10–12 rep",
-        rir: "1–2 RIR",
-        tempo: "2-1-2",
-        cueId: "Turunkan terkontrol hingga sejajar dada.",
-        muscles: ["chest", "front-deltoids", "triceps"],
-      },
-      {
-        slug: "one-arm-dumbbell-row",
-        name: "One-Arm Dumbbell Row",
-        sets: 3,
-        reps: "10–12 rep/sisi",
-        rir: "1–2 RIR",
-        tempo: "2-1-2",
-        cueId: "Tarik belikat ke belakang bawah sebelum menekuk siku.",
+        cueId: "Tarik palang ke dada atas, kontrol fase naik.",
         muscles: ["upper-back", "biceps", "back-deltoids"],
+        alternatives: [
+          {
+            slug: "face-pull",
+            name: "Cable Face Pull",
+            cueId: "Tarik tali ke arah dahi untuk kesehatan bahu belakang.",
+            muscles: ["back-deltoids", "trapezius", "upper-back"],
+          },
+        ],
       },
       {
-        slug: "bird-dog",
-        name: "Bird Dog Stability",
-        sets: 3,
-        reps: "10 rep/sisi",
+        slug: "machine-shoulder-press",
+        name: "Machine Shoulder Press",
+        sets,
+        reps: "8–12 rep",
+        rir: "Usaha opsional (2 RIR)",
+        tempo: "2-0-2",
+        cueId: "Dorong vertikal stabil dengan punggung menempel bantalan.",
+        muscles: ["front-deltoids", "triceps"],
+        alternatives: [
+          {
+            slug: "cable-lateral-raise",
+            name: "Cable Lateral Raise",
+            cueId: "Angkat kabel ke samping sejajar bahu.",
+            muscles: ["front-deltoids", "back-deltoids"],
+          },
+        ],
+      },
+      {
+        slug: "standing-calf-raise",
+        name: "Calf Raise Machine",
+        sets,
+        reps: "12–15 rep",
         rir: "Terkontrol",
         tempo: "2-1-2",
-        cueId: "Rentangkan lengan & kaki berlawanan tanpa memutar panggul.",
-        muscles: ["lower-back", "abs", "gluteal"],
+        cueId: "Rentang gerak penuh di pergelangan kaki.",
+        muscles: ["calves"],
       },
     ];
   }
-  return [
-    {
-      slug: "incline-push-up",
-      name: "Incline / Standard Push-Up",
-      sets: 3,
-      reps: "10–15 rep",
-      rir: "1–2 RIR",
-      tempo: "2-1-2",
-      cueId:
-        "Sesuaikan tinggi tumpuan agar mencapai 1–2 repetisi sebelum gagal.",
-      muscles: ["chest", "front-deltoids", "triceps"],
-    },
-    {
-      slug: "towel-row",
-      name: "Towel / Doorway Row",
-      sets: 3,
-      reps: "12–15 rep",
-      rir: "1–2 RIR",
-      tempo: "2-1-2",
-      cueId: "Tahan puncak tarikan 1 detik untuk aktivasi punggung tengah.",
-      muscles: ["upper-back", "biceps"],
-    },
-    {
-      slug: "step-up",
-      name: "Step-Up Kursi / Tangga",
-      sets: 3,
-      reps: "10–12 rep/kaki",
-      rir: "1–2 RIR",
-      tempo: "2-1-2",
-      cueId:
-        "Dorong murni dari tumit kaki atas tanpa menolak keras dari kaki bawah.",
-      muscles: ["quadriceps", "gluteal"],
-    },
-    {
-      slug: "bird-dog",
-      name: "Bird Dog Core",
-      sets: 3,
-      reps: "10 rep/sisi",
-      rir: "Terkontrol",
-      tempo: "2-1-2",
-      cueId: "Jaga pinggang tetap rata sepanjang rentang gerak.",
-      muscles: ["abs", "lower-back", "gluteal"],
-    },
-  ];
+  // Fallback Dumbbell / Rumah
+  return variant === "A" ? machineUpperAMoves(eq, sets) : machineLowerAMoves(eq, sets);
 }
 
 function buildIntervalSteps(
@@ -816,93 +716,44 @@ function buildIntervalSteps(
 }
 
 /**
- * Mengimplementasikan Program Lari BlancHealth (`program-lari-blanchealth.md`):
- * Rotasi 8 minggu (Interval 1:1 & Norwegian 4×4) + versi Pemula (jalan-jog bertahap).
+ * Sesi lari kualitas berdasarkan pilihan varian (`run_walk_1_1` atau `norwegian_4x4`)
+ * serta tingkat pengalaman (`beginner` / `returning` / `regular`).
  */
-export function buildRunningQualitySession(
-  runWeek: number,
-  runLevel: RunningLevel,
+export function buildQualityRunSession(
+  variant: IntervalVariant,
+  experience: ExperienceLevel,
   lowImpact: boolean,
-  hasPainFlag: boolean,
-): {
-  title: string;
-  shortTitle: string;
-  durationMinutes: number;
-  waterBonusMl: number;
-  summaryId: string;
-  isHardSession: boolean;
-  moves: PlannedMove[];
-  runSegments: RunSegment[];
-  timerSteps: IntervalTimerStep[];
-} {
-  const wk = Math.min(8, Math.max(1, runWeek));
+  hasInterferingPain: boolean,
+): PlannedSession {
   const slug = lowImpact ? "cycling" : "running";
 
-  // Versi pemula atau bila pengguna melaporkan nyeri -> tahan Norwegian 4x4, pakai walk-jog bertahap
-  if (runLevel === "beginner" || hasPainFlag) {
-    let rounds = 6;
-    let workSec = 60;
-    let restSec = 120;
-    let title = `Pemula M${wk}: Interval Jog 1m / Jalan 2m (×6)`;
-    let shortTitle = "Jog 1:2";
-    let cue =
-      "Jog sangat ringan 1 menit diselingi jalan 2 menit. Jika muncul nyeri tajam, hentikan sesi.";
-
-    if (wk >= 3 && wk <= 4) {
-      rounds = 7;
-      workSec = 60;
-      restSec = 60;
-      title = `Pemula M${wk}: Interval Jog 1m / Jalan 1m (×7)`;
-      shortTitle = "Jog 1:1";
-      cue = "1 menit jog santai + 1 menit jalan kaki, napas tetap terkontrol.";
-    } else if (wk >= 5 && wk <= 6) {
-      rounds = 6;
-      workSec = 120;
-      restSec = 60;
-      title = `Pemula M${wk}: Interval Jog 2m / Jalan 1m (×6)`;
-      shortTitle = "Jog 2:1";
-      cue = "2 menit jog ringan + 1 menit jalan kaki. Boleh kurangi putaran bila terasa berat.";
-    } else if (wk >= 7) {
-      rounds = 1;
-      workSec = 25 * 60;
-      restSec = 60;
-      title = `Pemula M${wk}: Lari Mudah 25 Menit (Boleh Jeda Jalan)`;
-      shortTitle = "Easy 25m";
-      cue = "Lari mudah 20–30 menit dengan pace mengobrol nyaman; boleh sisipkan jeda jalan.";
-    }
-
-    const totalMin = Math.round(10 + (rounds * (workSec + restSec)) / 60 + 5);
-    const segments: RunSegment[] =
-      wk >= 7
-        ? [
-            { label: "Pemanasan", minutes: 5, zone: "warmup", rpe: "RPE 2–3" },
-            { label: "Lari Mudah", minutes: 25, zone: "zone2", rpe: "RPE 3–4" },
-            { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
-          ]
-        : [
-            { label: "Pemanasan", minutes: 8, zone: "warmup", rpe: "RPE 2" },
-            { label: `Jog ${workSec / 60}m×${rounds}`, minutes: Math.round((rounds * workSec) / 60), zone: "zone2", rpe: "RPE 4–5" },
-            { label: "Jalan Jeda", minutes: Math.round((rounds * restSec) / 60), zone: "warmup", rpe: "RPE 2" },
-            { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
-          ];
-
+  if (experience === "beginner" || experience === "returning" || hasInterferingPain) {
     return {
-      title,
-      shortTitle,
-      durationMinutes: totalMin,
+      key: "run_easy_beginner",
+      kind: "easy_run",
+      title: hasInterferingPain
+        ? "Lari Mudah / Jalan (Opsi Aman)"
+        : "Lari / Jalan Mudah (Pemula & Kembali)",
+      shortTitle: "Easy 20m",
+      modality: "running",
+      durationMinutes: 28,
       waterBonusMl: 350,
-      summaryId: hasPainFlag
-        ? "Catatan nyeri terdeteksi — Norwegian 4×4 ditahan otomatis dan diganti progresi aman."
-        : "Versi pemula / kembali setelah jeda: bangun adaptasi sendi bertahap tanpa sprint atau 4×4.",
-      isHardSession: false,
-      runSegments: segments,
+      hardSession: false,
+      summaryId: hasInterferingPain
+        ? "Keluhan nyeri dilaporkan — sesi keras ditunda. Pilih jalan santai/lari mudah atau hentikan bila nyeri menetap."
+        : "Pengguna pemula/kembali memulai dengan lari/jalan mudah (talk-test) dan menunda interval keras.",
+      runSegments: [
+        { label: "Pemanasan", minutes: 5, zone: "warmup", rpe: "RPE 2" },
+        { label: "Lari/Jalan Mudah", minutes: 18, zone: "zone2", rpe: "RPE 3–4" },
+        { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
+      ],
       timerSteps: buildIntervalSteps(
-        rounds,
-        workSec,
-        restSec,
-        "Jog Ringan",
+        6,
+        60,
+        120,
+        "Jog Sangat Ringan",
         "Jalan Santai",
-        cue,
+        "Pertahankan talk-test nyaman; boleh berhenti atau ganti jalan penuh kapan saja.",
         5,
         5,
       ),
@@ -920,12 +771,12 @@ export function buildRunningQualitySession(
         },
         {
           slug,
-          name: title,
-          sets: rounds,
-          reps: wk >= 7 ? "25 menit mudah" : `${workSec / 60}m jog / ${restSec / 60}m jalan`,
-          rir: "RPE 3–5 (Terkontrol)",
+          name: "Lari / Jalan Mudah (6× 1m jog / 2m jalan)",
+          sets: 6,
+          reps: "1m jog / 2m jalan",
+          rir: "Talk-Test Nyaman",
           tempo: "Ritme Stabil",
-          cueId: cue,
+          cueId: "Jaga usaha ringan dan terkendali.",
           muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
           phaseLabel: "Inti",
         },
@@ -936,7 +787,7 @@ export function buildRunningQualitySession(
           reps: "30 detik/sisi",
           rir: "Pendinginan",
           tempo: "Tahan",
-          cueId: "Regangkan betis & Achilles setelah selesai jalan pendinginan.",
+          cueId: "Regangkan betis & Achilles setelah jalan pendinginan.",
           muscles: ["calves"],
           phaseLabel: "Pendinginan",
         },
@@ -944,96 +795,18 @@ export function buildRunningQualitySession(
     };
   }
 
-  // Rotasi 8 Minggu (Terbiasa lari santai 20–30 menit)
-  if (wk === 1 || wk === 2 || wk === 3 || wk === 4) {
-    const rounds = wk === 1 ? 6 : wk === 2 ? 7 : wk === 3 ? 8 : 5;
-    const isDeload = wk === 4;
-    const title = isDeload
-      ? "Minggu 4 (Ringan): Interval 1:1 × 5 Putaran"
-      : `Minggu ${wk}: Interval 1:1 × ${rounds} Putaran`;
+  if (variant === "norwegian_4x4") {
     return {
-      title,
-      shortTitle: `1:1 ×${rounds}`,
-      durationMinutes: 15 + rounds * 2,
-      waterBonusMl: 500,
-      isHardSession: !isDeload,
-      summaryId: isDeload
-        ? "Minggu ringan tiap 3–4 minggu: turunkan ke 5 putaran agar tubuh pulih menjelang Norwegian 4×4."
-        : "1 menit cepat terkendali (RPE 7/10, bukan sprint maksimal) diselingi 1 menit jalan kaki.",
-      runSegments: [
-        { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "RPE 2–3" },
-        { label: `Cepat ×${rounds}`, minutes: rounds, zone: "tempo", rpe: "RPE 7/10" },
-        { label: `Jalan ×${rounds}`, minutes: rounds, zone: "zone2", rpe: "RPE 2" },
-        { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
-      ],
-      timerSteps: buildIntervalSteps(
-        rounds,
-        60,
-        60,
-        "Lari Cepat (RPE 7/10)",
-        "Jalan Pulih",
-        "1 menit lari cepat terkendali (RPE 7/10, bukan sprint maksimal).",
-        10,
-        5,
-      ),
-      moves: [
-        {
-          slug: "leg-swings-stretch",
-          name: "Pemanasan 10m + Leg Swings",
-          sets: 1,
-          reps: "10 mnt + 10 ayunan",
-          rir: "Pemanasan",
-          tempo: "Dinamis",
-          cueId: "10 menit jalan cepat/lari sangat ringan dan ayunan kaki dinamis.",
-          muscles: ["hamstring", "gluteal", "quadriceps"],
-          phaseLabel: "Pemanasan",
-        },
-        {
-          slug: "worlds-greatest-stretch",
-          name: "World's Greatest Stretch",
-          sets: 1,
-          reps: "4 rep/sisi",
-          rir: "Mobilitas",
-          tempo: "2-1-2",
-          cueId: "Buka panggul sebelum mulai fase interval cepat.",
-          muscles: ["gluteal", "upper-back"],
-          phaseLabel: "Pemanasan",
-        },
-        {
-          slug,
-          name: `Interval 1:1 (${rounds} Putaran)`,
-          sets: rounds,
-          reps: "1m cepat / 1m jalan",
-          rir: "RPE 7/10 (Terkontrol)",
-          tempo: "Ritme Stabil",
-          cueId: "Pertahankan postur tegak di setiap 1 menit cepat; hentikan bila bentuk lari memburuk.",
-          muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
-          phaseLabel: "Inti",
-        },
-        {
-          slug: "wall-calf-stretch",
-          name: "Pendinginan 5–10m + Calf Stretch",
-          sets: 1,
-          reps: "5m jalan + 30d/sisi",
-          rir: "Pendinginan",
-          tempo: "Tahan",
-          cueId: "Jalan santai 5–10 menit lalu regangkan betis.",
-          muscles: ["calves"],
-          phaseLabel: "Pendinginan",
-        },
-      ],
-    };
-  }
-
-  if (wk === 5 || wk === 7) {
-    return {
-      title: `Minggu ${wk}: Norwegian 4×4 Interval`,
+      key: "quality_norwegian_4x4",
+      kind: "norwegian_4x4",
+      title: "Norwegian 4×4 Interval",
       shortTitle: "4×4",
+      modality: "running",
       durationMinutes: 43,
       waterBonusMl: 600,
-      isHardSession: true,
+      hardSession: true,
       summaryId:
-        "4 × 4 menit keras-terkendali (RPE 8/10, bukan sprint) diselingi 3 menit jog/jalan ringan. Bisa di tanjakan ringan atau treadmill.",
+        "4 × 4 menit keras tetapi terkendali (RPE 8/10, bukan sprint) diselingi 3 menit pemulihan aktif. Memiliki bukti kuat untuk peningkatan VO₂max.",
       runSegments: [
         { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "RPE 2–3" },
         { label: "4×4 Kerja", minutes: 16, zone: "tempo", rpe: "RPE 8/10" },
@@ -1044,9 +817,9 @@ export function buildRunningQualitySession(
         4,
         240,
         180,
-        "Norwegian 4m (RPE 8/10)",
-        "Jog / Jalan Ringan 3m",
-        "4 menit terakhir seharusnya berat tapi masih terkontrol (jangan sprint).",
+        "Kerja 4m (Keras Terkendali)",
+        "Pemulihan Aktif 3m",
+        "Keras tetapi terkendali (~RPE 8/10), tidak bergantung hanya pada angka HR wearable.",
         10,
         5,
       ),
@@ -1067,9 +840,9 @@ export function buildRunningQualitySession(
           name: "Norwegian 4×4 (4 × 4 mnt / 3 mnt pulih)",
           sets: 4,
           reps: "4m kerja / 3m jog ringan",
-          rir: "RPE 8/10 (Terkontrol)",
+          rir: "RPE 8/10 (Terkendali)",
           tempo: "Ritme Stabil",
-          cueId: "Jaga pace merata di semua 4 putaran; hentikan interval bila bentuk lari memburuk.",
+          cueId: "Jaga usaha keras tetapi terkendali (tidak perlu sprint); akhiri bila bentuk lari memburuk.",
           muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
           phaseLabel: "Inti",
         },
@@ -1080,7 +853,7 @@ export function buildRunningQualitySession(
           reps: "5–10m jalan + 30d",
           rir: "Pendinginan",
           tempo: "Tahan",
-          cueId: "Turunkan denyut nadi bertahap dengan jalan kaki lalu regangkan betis.",
+          cueId: "Turunkan napas bertahap dengan jalan kaki lalu regangkan betis.",
           muscles: ["calves"],
           phaseLabel: "Pendinginan",
         },
@@ -1088,29 +861,104 @@ export function buildRunningQualitySession(
     };
   }
 
-  // Minggu 6 & 8: Minggu pemulihan / ringan — Lari mudah saja, tanpa interval keras
+  // Pilihan Interval 1:1 (`run_walk_1_1`)
+  const rounds = 6;
   return {
-    title: `Minggu ${wk} (Pemulihan): Lari Mudah 25–30 Menit`,
-    shortTitle: "Pulih 25m",
-    durationMinutes: 35,
-    waterBonusMl: 450,
-    isHardSession: false,
+    key: "quality_interval_1_1",
+    kind: "run_walk_intervals",
+    title: `Interval 1:1 (${rounds} Putaran)`,
+    shortTitle: `1:1 ×${rounds}`,
+    modality: "running",
+    durationMinutes: 15 + rounds * 2,
+    waterBonusMl: 500,
+    hardSession: true,
     summaryId:
-      wk === 6
-        ? "Minggu pemulihan pasca Norwegian 4×4: lari mudah saja tanpa interval keras."
-        : "Minggu ringan akhir siklus 8 minggu: lari mudah tanpa sesi keras sebelum mengulang siklus.",
+      "1 menit lari cepat terkendali (bukan sprint maksimal) + 1 menit jalan pemulihan. Opsi interval terstruktur; paling banyak 1 sesi keras per minggu.",
+    runSegments: [
+      { label: "Pemanasan", minutes: 10, zone: "warmup", rpe: "RPE 2–3" },
+      { label: `Cepat ×${rounds}`, minutes: rounds, zone: "tempo", rpe: "RPE 7/10" },
+      { label: `Jalan ×${rounds}`, minutes: rounds, zone: "zone2", rpe: "RPE 2" },
+      { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
+    ],
+    timerSteps: buildIntervalSteps(
+      rounds,
+      60,
+      60,
+      "Cepat Terkendali (RPE 7/10)",
+      "Jalan Pemulihan",
+      "1 menit cepat terkendali, bukan sprint maksimal.",
+      10,
+      5,
+    ),
+    moves: [
+      {
+        slug: "leg-swings-stretch",
+        name: "Pemanasan 10m + Leg Swings",
+        sets: 1,
+        reps: "10 mnt + 10 ayunan",
+        rir: "Pemanasan",
+        tempo: "Dinamis",
+        cueId: "10 menit jalan cepat/jog sangat ringan + ayunan kaki dinamis.",
+        muscles: ["hamstring", "gluteal", "quadriceps"],
+        phaseLabel: "Pemanasan",
+      },
+      {
+        slug,
+        name: `Interval 1:1 (${rounds} Putaran)`,
+        sets: rounds,
+        reps: "1m cepat / 1m jalan",
+        rir: "RPE 7/10 (Terkontrol)",
+        tempo: "Ritme Stabil",
+        cueId: "Cepat terkendali, bukan sprint maksimal; jaga postur tetap tegak.",
+        muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
+        phaseLabel: "Inti",
+      },
+      {
+        slug: "wall-calf-stretch",
+        name: "Pendinginan 5–10m + Calf Stretch",
+        sets: 1,
+        reps: "5m jalan + 30d/sisi",
+        rir: "Pendinginan",
+        tempo: "Tahan",
+        cueId: "Jalan santai 5–10 menit lalu regangkan betis.",
+        muscles: ["calves"],
+        phaseLabel: "Pendinginan",
+      },
+    ],
+  };
+}
+
+function easyRunSession(
+  durationLabel: string,
+  durationMins: number,
+  lowImpact: boolean,
+  shortTitle: string,
+  title: string,
+): PlannedSession {
+  const slug = lowImpact ? "treadmill-incline-walk" : "running";
+  return {
+    key: `easy_${durationMins}`,
+    kind: "easy_run",
+    title: lowImpact ? `${title} (Low-Impact)` : title,
+    shortTitle: lowImpact ? "Kardio Z2" : shortTitle,
+    modality: "running",
+    durationMinutes: durationMins + 10,
+    waterBonusMl: durationMins >= 30 ? 450 : 350,
+    hardSession: false,
+    summaryId:
+      "Blok steady berbasis talk-test / RPE ringan (masih bisa mengobrol nyaman), tanpa syarat pace atau zona wearable.",
     runSegments: [
       { label: "Pemanasan", minutes: 5, zone: "warmup", rpe: "RPE 2" },
-      { label: "Lari Mudah", minutes: 25, zone: "zone2", rpe: "RPE 3–4" },
+      { label: "Steady Easy", minutes: durationMins, zone: "zone2", rpe: "Talk-Test" },
       { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
     ],
     timerSteps: buildIntervalSteps(
       1,
-      25 * 60,
+      durationMins * 60,
       60,
-      "Lari Mudah Nyaman",
+      "Lari Mudah (Talk-Test)",
       "Jalan Santai",
-      "Pertahankan pace ngobrol nyaman agar adaptasi minggu keras terserap.",
+      "Jaga intensitas ringan agar bisa mengobrol dengan nyaman.",
       5,
       5,
     ),
@@ -1122,18 +970,18 @@ export function buildRunningQualitySession(
         reps: "10 ayunan/kaki",
         rir: "Pemanasan",
         tempo: "Dinamis",
-        cueId: "Ayunan kaki rileks sebelum lari santai.",
+        cueId: "Ayunkan kaki depan-belakang bertahap untuk membuka pinggul.",
         muscles: ["hamstring", "gluteal"],
         phaseLabel: "Pemanasan",
       },
       {
         slug,
-        name: "Lari Mudah Pemulihan",
+        name: lowImpact ? "Jalan Incline / Sepeda" : `Lari Mudah (${durationLabel})`,
         sets: 1,
-        reps: "25–30 menit",
-        rir: "RPE 3–4 (Bisa Ngobrol)",
+        reps: durationLabel,
+        rir: "Talk-Test (RPE 3–4)",
         tempo: "Ritme Stabil",
-        cueId: "Pertahankan lari mudah benar-benar mudah.",
+        cueId: "Pertahankan pace santai & nyaman.",
         muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
         phaseLabel: "Inti",
       },
@@ -1152,88 +1000,16 @@ export function buildRunningQualitySession(
   };
 }
 
-function easyRunSession(
-  durationLabel: string,
-  durationMins: number,
-  lowImpact: boolean,
-  shortTitle: string,
-  title: string,
-): PlannedSession {
-  const slug = lowImpact ? "treadmill-incline-walk" : "running";
-  return {
-    key: `easy_${durationMins}`,
-    title: lowImpact ? `${title} (Low-Impact)` : title,
-    shortTitle: lowImpact ? "Kardio Z2" : shortTitle,
-    modality: "running",
-    durationMinutes: durationMins + 10,
-    waterBonusMl: durationMins >= 35 ? 500 : 400,
-    isHardSession: false,
-    summaryId:
-      "Pertahankan lari mudah benar-benar mudah (bisa mengobrol nyaman) untuk membangun fondasi aerobik tanpa menumpuk kelelahan.",
-    runSegments: [
-      { label: "Pemanasan", minutes: 5, zone: "warmup", rpe: "RPE 2" },
-      { label: "Lari Mudah", minutes: durationMins, zone: "zone2", rpe: "RPE 3–4" },
-      { label: "Pendinginan", minutes: 5, zone: "cooldown", rpe: "RPE 2" },
-    ],
-    timerSteps: buildIntervalSteps(
-      1,
-      durationMins * 60,
-      60,
-      "Lari Mudah (Zona 2)",
-      "Jalan Santai",
-      "Jaga napas tetap santai & bisa mengobrol.",
-      5,
-      5,
-    ),
-    moves: [
-      {
-        slug: "leg-swings-stretch",
-        name: "Dynamic Leg Swings",
-        sets: 1,
-        reps: "10 ayunan/kaki",
-        rir: "Pemanasan",
-        tempo: "Dinamis",
-        cueId: "Ayunkan kaki depan-belakang bertahap untuk membuka pinggul.",
-        muscles: ["hamstring", "gluteal"],
-        phaseLabel: "Pemanasan",
-      },
-      {
-        slug,
-        name: lowImpact ? "Jalan Incline / Sepeda Zona 2" : `Lari Mudah (${durationLabel})`,
-        sets: 1,
-        reps: durationLabel,
-        rir: "RPE 3–4 (Bisa Ngobrol)",
-        tempo: "Ritme Stabil",
-        cueId: "Langkah ringan (~170 langkah/menit), fokus ritme santai.",
-        muscles: ["quadriceps", "hamstring", "calves", "gluteal"],
-        phaseLabel: "Inti",
-      },
-      {
-        slug: "wall-calf-stretch",
-        name: "Wall Calf Stretch",
-        sets: 1,
-        reps: "30 detik/sisi",
-        rir: "Pendinginan",
-        tempo: "Tahan",
-        cueId: "Tempelkan tumit belakang ke lantai setelah sesi untuk merilekskan betis.",
-        muscles: ["calves"],
-        phaseLabel: "Pendinginan",
-      },
-    ],
-  };
-}
-
 export function recoveryMobilityMoves(): PlannedMove[] {
   return [
     {
       slug: "cat-cow-stretch",
-      name: "Cat-Cow Spinal Mobility",
+      name: "Mobilitas Punggung Bawah",
       sets: 2,
       reps: "8 siklus napas",
-      rir: "Pemulihan",
+      rir: "Ringan",
       tempo: "3-1-3",
-      cueId:
-        "Sinkronkan lengkungan punggung dengan tarikan dan embusan napas panjang.",
+      cueId: "Sinkronkan gerakan punggung dengan tarikan dan embusan napas panjang.",
       muscles: ["upper-back", "lower-back", "abs"],
     },
     {
@@ -1241,36 +1017,38 @@ export function recoveryMobilityMoves(): PlannedMove[] {
       name: "World's Greatest Stretch",
       sets: 2,
       reps: "5 rep/sisi",
-      rir: "Pemulihan",
+      rir: "Ringan",
       tempo: "2-1-2",
       cueId: "Buka panggul dan bahu perlahan tanpa memaksa rasa nyeri.",
       muscles: ["gluteal", "hamstring", "upper-back"],
     },
     {
       slug: "kneeling-hip-flexor-stretch",
-      name: "Kneeling Hip Flexor Stretch",
+      name: "Hip Flexor & Lat Stretch",
       sets: 2,
       reps: "30 detik/sisi",
-      rir: "Pemulihan",
+      rir: "Ringan",
       tempo: "Tahan",
-      cueId:
-        "Kencangkan glutes sisi belakang untuk melepas ketegangan pinggul akibat duduk/lari.",
+      cueId: "Melepas ketegangan pinggul akibat duduk atau berlari.",
       muscles: ["quadriceps", "gluteal"],
     },
     {
       slug: "childs-pose",
-      name: "Child's Pose Breathing",
+      name: "Child's Pose / Kneeling Stretch",
       sets: 1,
       reps: "60 detik",
       rir: "Relaksasi",
       tempo: "Tahan",
-      cueId:
-        "Fokus napas diafragma panjang untuk membantu pemulihan saraf parasimpatis.",
+      cueId: "Fokus napas panjang untuk relaksasi.",
       muscles: ["lower-back", "upper-back"],
     },
   ];
 }
 
+/**
+ * Mengikuti tepat Section 4 `model-data-metode-latihan-blanchealth.md`:
+ * 7 hari kalender, 5 hari aktif + 2 hari istirahat (Senin=0 .. Minggu=6).
+ */
 export function plannedSessionForWeekday(
   weekdayIdx: number, // 0=Sen .. 6=Min
   opts: {
@@ -1279,222 +1057,241 @@ export function plannedSessionForWeekday(
     daysPerWeek: number;
     preferLowImpact: boolean;
     readiness: WorkoutReadiness;
-    runWeek?: number;
-    runLevel?: RunningLevel;
+    intervalVariant?: IntervalVariant;
+    experience?: ExperienceLevel;
     hasPainFlag?: boolean;
   },
 ): PlannedSession {
   const {
     mode,
     equipment,
-    daysPerWeek,
     preferLowImpact,
     readiness,
-    runWeek = 1,
-    runLevel = "intermediate",
+    intervalVariant = "run_walk_1_1",
+    experience = "regular",
     hasPainFlag = false,
   } = opts;
 
+  const baseSets = experience === "beginner" || experience === "returning" ? 2 : 3;
   let base: PlannedSession;
 
   if (mode === "hybrid") {
-    if (weekdayIdx === 0) {
+    // Hybrid (lari + mesin): Sen Istirahat, Sel Mesin FB A, Rab Lari Mudah, Kam Mesin FB B, Jum Istirahat, Sab Sesi Kualitas, Min Lari Mudah Singkat
+    if (weekdayIdx === 1) {
       base = {
-        key: "hybrid_upper",
-        title: "Upper Body Strength",
-        shortTitle: "Upper",
+        key: "hybrid_machine_a",
+        kind: "machine_strength",
+        title: "Mesin Full Body A",
+        shortTitle: "Mesin A",
         modality: "strength",
         durationMinutes: 45,
         waterBonusMl: 400,
+        hardSession: false,
         summaryId:
-          "Fokus dorong & tarik tubuh atas (1–2 RIR). Saran optimal: bila digabung lari di hari yang sama, dahulukan beban atau beri jeda ~6 jam.",
-        moves: upperAMoves(equipment),
+          "Sesi mesin gym full body (Leg Press, Chest Press, Seated Row, Core) — gerakan dapat ditukar ke mesin sejenis.",
+        moves: machineFullBodyMoves(equipment, "A", baseSets),
       };
-    } else if (weekdayIdx === 1) {
-      const quality = buildRunningQualitySession(
-        runWeek,
-        runLevel,
+    } else if (weekdayIdx === 2) {
+      base = easyRunSession(
+        "25–30 menit",
+        28,
+        preferLowImpact,
+        "Easy Run",
+        "Lari Mudah (Talk-Test)",
+      );
+    } else if (weekdayIdx === 3) {
+      base = {
+        key: "hybrid_machine_b",
+        kind: "machine_strength",
+        title: "Mesin Full Body B",
+        shortTitle: "Mesin B",
+        modality: "strength",
+        durationMinutes: 45,
+        waterBonusMl: 400,
+        hardSession: false,
+        summaryId:
+          "Sesi mesin gym ke-2 (Leg Curl, Lat Pulldown, Shoulder Press, Calf Raise) menjaga beban tetap mudah dipulihkan.",
+        moves: machineFullBodyMoves(equipment, "B", baseSets),
+      };
+    } else if (weekdayIdx === 5) {
+      base = buildQualityRunSession(
+        intervalVariant,
+        experience,
         preferLowImpact,
         hasPainFlag,
       );
-      base = {
-        key: `hybrid_run_q_w${runWeek}`,
-        modality: "running",
-        ...quality,
-      };
-    } else if (weekdayIdx === 3) {
-      base = {
-        key: "hybrid_lower",
-        title: "Lower Body & Core (48j Jeda dari Lari Keras)",
-        shortTitle: "Lower",
-        modality: "strength",
-        durationMinutes: 45,
-        waterBonusMl: 450,
-        summaryId:
-          "Berjarak ~48 jam dari sesi kualitas Selasa agar kaki segar; bisa tukar instan Barbel ↔ Mesin.",
-        moves: lowerAMoves(equipment, false),
-      };
-    } else if (weekdayIdx === 4 && daysPerWeek >= 5) {
+    } else if (weekdayIdx === 6) {
       base = easyRunSession(
-        "20–30 menit",
-        25,
+        "20–25 menit",
+        22,
         preferLowImpact,
-        "Easy Run",
-        "Lari Mudah (Pace Ngobrol)",
+        "Pulih/Easy",
+        "Lari Mudah Singkat / Pemulihan Aktif",
       );
-    } else if (weekdayIdx === 5) {
-      if (daysPerWeek >= 4) {
-        base = {
-          key: "hybrid_full",
-          title: "Full Body (Variasi Mesin & Cable)",
-          shortTitle: "Full Body",
-          modality: "strength",
-          durationMinutes: 45,
-          waterBonusMl: 450,
-          summaryId:
-            "Sesi penutup pekan dengan variasi mesin/cable untuk menggenapkan rentang praktis volume otot.",
-          moves: fullBodyMoves(equipment),
-        };
-      } else {
-        base = easyRunSession(
-          "25–35 menit",
-          30,
-          preferLowImpact,
-          "Easy Run",
-          "Lari Mudah Akhir Pekan",
-        );
-      }
     } else {
+      // Senin (0) & Jumat (4) = 2 Hari Istirahat
       base = {
-        key: "rest_recovery",
-        title: "Pemulihan Aktif & Jalan Santai",
-        shortTitle: "Pulih",
+        key: "rest_day",
+        kind: "rest",
+        title: "Hari Istirahat",
+        shortTitle: "Istirahat",
         modality: "rest",
-        durationMinutes: 15,
+        durationMinutes: 0,
         waterBonusMl: 0,
+        hardSession: false,
         summaryId:
-          "Hari istirahat atau jalan santai. Penuhi protein 1,6 g/kg untuk pemulihan.",
+          "Satu siklus berisi 5 hari latihan dan 2 hari istirahat. Gunakan hari ini untuk pulih.",
         moves: recoveryMobilityMoves(),
       };
     }
   } else if (mode === "strength") {
-    if (weekdayIdx === 0) {
+    // Fokus Otot (mesin gym): Sen Istirahat, Sel Upper A, Rab Lower A, Kam Pemulihan Aktif, Jum Upper B, Sab Lower B, Min Istirahat
+    if (weekdayIdx === 1) {
       base = {
-        key: "str_upper_a",
-        title: "Upper Body A (Push & Pull)",
+        key: "str_machine_upper_a",
+        kind: "machine_strength",
+        title: "Mesin Upper A",
         shortTitle: "Upper A",
         modality: "strength",
-        durationMinutes: 50,
+        durationMinutes: 45,
         waterBonusMl: 400,
+        hardSession: false,
         summaryId:
-          "Hipertrofi dada, punggung, dan bahu pada tempo terkontrol menuju rentang praktis 10–20 set/minggu.",
-        moves: upperAMoves(equipment),
+          "Sesi mesin tubuh atas (Chest Press, Seated Row, Shoulder Press, Tricep). Tidak wajib mencapai gagal otot.",
+        moves: machineUpperAMoves(equipment, baseSets),
       };
-    } else if (weekdayIdx === 1) {
+    } else if (weekdayIdx === 2) {
       base = {
-        key: "str_lower_a",
-        title: "Lower Body A (Free-Weight / Mesin)",
+        key: "str_machine_lower_a",
+        kind: "machine_strength",
+        title: "Mesin Lower A",
         shortTitle: "Lower A",
         modality: "strength",
-        durationMinutes: 50,
+        durationMinutes: 45,
         waterBonusMl: 450,
+        hardSession: false,
         summaryId:
-          "Fokus squat & hip-hinge dengan rentang gerak penuh; tekan Tukar Alat bila ingin memakai Leg Press/Curl.",
-        moves: lowerAMoves(equipment, false),
+          "Sesi mesin tubuh bawah (Leg Press, Seated Leg Curl, Leg Extension, Calf Raise).",
+        moves: machineLowerAMoves(equipment, baseSets),
       };
-    } else if (weekdayIdx === 3 && daysPerWeek >= 3) {
+    } else if (weekdayIdx === 3) {
       base = {
-        key: "str_upper_b",
-        title: "Upper & Posterior B (Mesin + Cable)",
+        key: "str_active_mobility",
+        kind: "mobility",
+        title: "Pemulihan Aktif / Mobilitas Ringan",
+        shortTitle: "Mobilitas",
+        modality: "recovery",
+        durationMinutes: 15,
+        waterBonusMl: 150,
+        hardSession: false,
+        summaryId:
+          "Sesi ringan untuk menjaga kelenturan sendi di antara jadwal Upper/Lower.",
+        moves: recoveryMobilityMoves(),
+      };
+    } else if (weekdayIdx === 4) {
+      base = {
+        key: "str_machine_upper_b",
+        kind: "machine_strength",
+        title: "Mesin Upper B",
         shortTitle: "Upper B",
         modality: "strength",
         durationMinutes: 45,
         waterBonusMl: 400,
+        hardSession: false,
         summaryId:
-          "Frekuensi ke-2 tubuh atas menggunakan mesin & cable untuk stabilitas tinggi dan kelelahan sendi rendah.",
-        moves: fullBodyMoves(equipment),
+          "Variasi tarik-dorong mesin & cable (Lat Pulldown, Machine Shoulder Press, Face Pull).",
+        moves: machineFullBodyMoves(equipment, "B", baseSets),
       };
-    } else if (weekdayIdx === 5 && daysPerWeek >= 4) {
+    } else if (weekdayIdx === 5) {
       base = {
-        key: "str_lower_b",
-        title: "Lower Body B (Mesin Fokus Quad & Hamstring)",
+        key: "str_machine_lower_b",
+        kind: "machine_strength",
+        title: "Mesin Lower B",
         shortTitle: "Lower B",
         modality: "strength",
-        durationMinutes: 50,
+        durationMinutes: 45,
         waterBonusMl: 450,
+        hardSession: false,
         summaryId:
-          "Variasi Leg Press, Seated Leg Curl, Leg Extension, dan betis untuk melengkapi volume kaki mingguan.",
-        moves: lowerAMoves(equipment, true),
+          "Penguatan paha depan, hamstring, dan betis berbasis mesin untuk distribusi volume mingguan.",
+        moves: machineLowerAMoves(equipment, baseSets),
       };
     } else {
+      // Senin (0) & Minggu (6) = 2 Hari Istirahat
       base = {
-        key: "rest_recovery",
-        title: "Istirahat & Sintesis Otot",
-        shortTitle: "Pulih",
+        key: "rest_day",
+        kind: "rest",
+        title: "Hari Istirahat",
+        shortTitle: "Istirahat",
         modality: "rest",
-        durationMinutes: 15,
+        durationMinutes: 0,
         waterBonusMl: 0,
+        hardSession: false,
         summaryId:
-          "Otot tumbuh saat pemulihan. Fokus penuhi patokan protein 1,6 g/kg dan tidur 7–9 jam.",
+          "Hari istirahat (2 hari per siklus 7 hari). Penuhi kebutuhan protein harian untuk pemulihan.",
         moves: recoveryMobilityMoves(),
       };
     }
   } else {
-    // Endurance (Mengikuti persis jadwal `program-lari-blanchealth.md`)
+    // Fokus Lari: Sen Istirahat, Sel Lari Mudah, Rab Mobilitas Ringan, Kam Sesi Kualitas (1:1 atau 4x4), Jum Istirahat, Sab Lari Mudah, Min Lari Mudah Singkat
     if (weekdayIdx === 1) {
-      // Selasa: Sesi kualitas rotasi 8 minggu (Interval 1:1 / Norwegian 4x4 / Versi Pemula)
-      const quality = buildRunningQualitySession(
-        runWeek,
-        runLevel,
-        false,
-        hasPainFlag,
-      );
-      base = {
-        key: `run_quality_w${runWeek}`,
-        modality: "running",
-        ...quality,
-      };
-    } else if (weekdayIdx === 3) {
-      // Kamis: Lari mudah 20-35 menit, intensitas ngobrol nyaman
       base = easyRunSession(
-        "20–35 menit",
+        "25–30 menit",
         28,
         false,
         "Easy 28m",
-        "Lari Mudah (Intensitas Ngobrol Nyaman)",
+        "Lari Mudah (Talk-Test)",
       );
-    } else if (weekdayIdx === 4 && daysPerWeek >= 4) {
-      // Opsional jika pilih 4 hari: Prehab kaki pelari
+    } else if (weekdayIdx === 2) {
       base = {
-        key: "run_strength_prehab",
-        title: "Prehab Kaki & Core Pelari",
-        shortTitle: "Prehab",
-        modality: "strength",
-        durationMinutes: 25,
-        waterBonusMl: 300,
+        key: "run_mobility",
+        kind: "mobility",
+        title: "Pemulihan Aktif / Mobilitas Ringan",
+        shortTitle: "Mobilitas",
+        modality: "recovery",
+        durationMinutes: 15,
+        waterBonusMl: 150,
+        hardSession: false,
         summaryId:
-          "Penguatan ringan betis, glutes, dan core untuk mencegah cedera overuse lari.",
-        moves: lowerAMoves("home"),
+          "Peregangan ringan pinggul & betis sebelum sesi kualitas Kamis.",
+        moves: recoveryMobilityMoves(),
       };
-    } else if (weekdayIdx === 5) {
-      // Sabtu: Lari mudah 25-40 menit
-      base = easyRunSession(
-        "25–40 menit",
-        35,
+    } else if (weekdayIdx === 3) {
+      base = buildQualityRunSession(
+        intervalVariant,
+        experience,
         false,
-        "Easy 35m",
-        "Lari Mudah Akhir Pekan (25–40 Menit)",
+        hasPainFlag,
+      );
+    } else if (weekdayIdx === 5) {
+      base = easyRunSession(
+        "25–35 menit",
+        32,
+        false,
+        "Easy 32m",
+        "Lari Mudah Akhir Pekan",
+      );
+    } else if (weekdayIdx === 6) {
+      base = easyRunSession(
+        "20–25 menit",
+        22,
+        false,
+        "Easy 22m",
+        "Lari Mudah Singkat / Aktivitas Ringan",
       );
     } else {
+      // Senin (0) & Jumat (4) = 2 Hari Istirahat
       base = {
-        key: "rest_recovery",
-        title: "Istirahat / Jalan Santai",
+        key: "rest_day",
+        kind: "rest",
+        title: "Hari Istirahat",
         shortTitle: "Istirahat",
         modality: "rest",
-        durationMinutes: 15,
+        durationMinutes: 0,
         waterBonusMl: 0,
+        hardSession: false,
         summaryId:
-          "Istirahat atau jalan santai untuk menjaga jarak pemulihan ~48 jam antar sesi lari.",
+          "Hari istirahat menjaga dua sesi keras tidak berurutan (5 hari aktif + 2 istirahat).",
         moves: recoveryMobilityMoves(),
       };
     }
@@ -1518,26 +1315,25 @@ export function plannedSessionForWeekday(
       ...base,
       title: `${base.title} · Versi Ringan`,
       durationMinutes: Math.max(20, Math.round(base.durationMinutes * 0.75)),
-      waterBonusMl: Math.max(250, Math.round(base.waterBonusMl * 0.75)),
-      summaryId:
-        "Porsi dikurangi ~1 set agar tetap konsisten tanpa memaksakan kelelahan.",
+      waterBonusMl: Math.max(200, Math.round(base.waterBonusMl * 0.75)),
+      summaryId: "Set dikurangi agar tetap nyaman tanpa memaksakan kelelahan.",
       moves: base.moves.map((m) =>
-        m.sets > 2
-          ? { ...m, sets: m.sets - 1, rir: "2–3 RIR (Buffer)" }
-          : m,
+        m.sets > 2 ? { ...m, sets: m.sets - 1 } : m,
       ),
     };
   }
 
   return {
     key: `${base.key}_recovery`,
+    kind: "mobility",
     title: "Istirahat & Mobilitas Ringan (15 mnt)",
-    shortTitle: "Istirahat",
+    shortTitle: "Pulih",
     modality: "recovery",
     durationMinutes: 15,
-    waterBonusMl: 200,
+    waterBonusMl: 150,
+    hardSession: false,
     summaryId:
-      "Rencana memberi pilihan, bukan hukuman — ganti ke mobilitas ringan atau istirahat penuh hari ini.",
+      "Melewatkan atau mengganti sesi tidak memutus streak — istirahat atau lakukan mobilitas ringan hari ini.",
     moves: recoveryMobilityMoves(),
   };
 }
@@ -1552,76 +1348,6 @@ function formatDateISO(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-export function detectWearableCompletion(
-  summary: DailySummary | undefined,
-  modality: PlannedSession["modality"],
-): { completed: boolean; source?: string } {
-  if (!summary) return { completed: false };
-  if (
-    summary.workoutAdherenceStatus === "completed_wearable" ||
-    summary.workoutAdherenceStatus === "completed_manual"
-  ) {
-    return {
-      completed: true,
-      source:
-        summary.workoutCompletedSource ??
-        (summary.workoutAdherenceStatus === "completed_wearable"
-          ? "google_health"
-          : "manual"),
-    };
-  }
-  if (modality === "rest") return { completed: false };
-
-  if (summary.exercisesSummary) {
-    try {
-      const parsed = JSON.parse(summary.exercisesSummary);
-      if (
-        Array.isArray(parsed) &&
-        parsed.some(
-          (it) => typeof it?.duration_minutes === "number" && it.duration_minutes >= 12,
-        )
-      ) {
-        return { completed: true, source: "google_health" };
-      }
-    } catch {
-      // ignore malformed JSON
-    }
-  }
-
-  const azm =
-    summary.activeZoneMinutes ??
-    (summary.moderateMinutes ?? 0) + (summary.vigorousMinutes ?? 0) * 2;
-  if (modality === "running" && azm >= 25) {
-    return { completed: true, source: "wearable" };
-  }
-  return { completed: false };
-}
-
-/**
- * Aturan `program-lari-blanchealth.md`:
- * Cek apakah dalam 48 jam terakhir (kemarin / 2 hari lalu) tercatat latihan keras (Vigorous >= 20m / AZM >= 45).
- */
-export function detectRecentHardSession48h(
-  summaries: DailySummary[],
-  activeDateStr: string,
-): boolean {
-  const active = new Date(`${activeDateStr}T00:00:00`);
-  if (Number.isNaN(active.getTime())) return false;
-  for (const s of summaries) {
-    if (s.localDate >= activeDateStr) continue;
-    const d = new Date(`${s.localDate}T00:00:00`);
-    const diffDays = Math.round(
-      (active.getTime() - d.getTime()) / (24 * 60 * 60 * 1000),
-    );
-    if (diffDays >= 1 && diffDays <= 2) {
-      const vig = s.vigorousMinutes ?? 0;
-      const azm = s.activeZoneMinutes ?? 0;
-      if (vig >= 20 || azm >= 45) return true;
-    }
-  }
-  return false;
-}
-
 export function buildWeekSchedule(
   anchorDateStr: string,
   opts: {
@@ -1629,13 +1355,13 @@ export function buildWeekSchedule(
     equipment: WorkoutEquipment;
     daysPerWeek: number;
     preferLowImpact: boolean;
-    runWeek?: number;
-    runLevel?: RunningLevel;
+    intervalVariant?: IntervalVariant;
+    experience?: ExperienceLevel;
     hasPainFlag?: boolean;
   },
   summaries: DailySummary[],
   localReadinessByDate: Record<string, WorkoutReadiness>,
-  localCompletedByDate: Record<string, boolean | undefined>,
+  localStatusByDate: Record<string, SessionStatus | undefined>,
 ): {
   days: WeekDayPlan[];
   completedSessions: number;
@@ -1669,16 +1395,23 @@ export function buildWeekSchedule(
       readiness,
     });
 
-    const detected = detectWearableCompletion(sum, session.modality);
-    const manualOverride = localCompletedByDate[dStr];
-    const completed =
-      manualOverride !== undefined ? manualOverride : detected.completed;
+    // Data rencana dan data pelaksanaan dipisah:
+    // Wearable tidak otomatis menimpa status program pada model ini.
+    const savedStatus = sum?.workoutAdherenceStatus;
+    const mappedSaved: SessionStatus =
+      savedStatus === "completed_manual" || savedStatus === "completed"
+        ? "completed"
+        : savedStatus === "skipped"
+          ? "skipped"
+          : savedStatus === "replaced"
+            ? "replaced"
+            : "planned";
+    const status: SessionStatus = localStatusByDate[dStr] ?? mappedSaved;
+    const completed = status === "completed";
 
     if (session.modality !== "rest") {
       plannedSessions++;
       if (completed) completedSessions++;
-    } else if (completed) {
-      completedSessions++;
     }
 
     days.push({
@@ -1688,13 +1421,9 @@ export function buildWeekSchedule(
       dayMedium: DAY_MEDIUM[i],
       isToday: dStr === anchorDateStr,
       session,
+      status,
       completed,
-      completedSource:
-        manualOverride === true
-          ? "web"
-          : manualOverride === false
-            ? undefined
-            : detected.source,
+      completedSource: completed ? "manual" : undefined,
       readiness,
     });
   }
