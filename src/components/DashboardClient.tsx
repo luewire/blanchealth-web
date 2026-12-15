@@ -6,6 +6,7 @@ import NumberFlow from "@number-flow/react";
 import {
   Activity,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Bell,
   Calendar,
@@ -16,8 +17,10 @@ import {
   Clipboard,
   Download,
   Dumbbell,
+  ExternalLink,
   HelpCircle,
   Home,
+  Info,
   KeyRound,
   LogOut,
   MessageSquare,
@@ -28,7 +31,9 @@ import {
   Target,
   Trash2,
   Upload,
+  Utensils,
   Watch,
+  X,
 } from "lucide-react";
 import { anyApi } from "convex/server";
 import {
@@ -44,6 +49,7 @@ import {
   MODE_META,
   type SessionStatus,
   baselineWaterMl,
+  buildWeekSchedule,
   computeSmoothedWeight,
   roundProtein5g,
 } from "@/lib/workoutProgram";
@@ -75,7 +81,7 @@ import {
 import { Sidebar, SidebarBody, useSidebar } from "@/components/ui/sidebar";
 import { AnimatePresence, motion } from "motion/react";
 
-type TabKey = "beranda" | "perangkat" | "kanal" | "target" | "akun";
+type TabKey = "beranda" | "latihan" | "nutrisi" | "perangkat" | "kanal" | "target" | "akun";
 
 const STORAGE_KEY = "blanchealth_auth_id";
 const ONBOARDED_KEY = "blanchealth_onboarded";
@@ -292,12 +298,14 @@ function DashboardSidebarContent({
               <button
                 key={item.key}
                 type="button"
+                aria-label={item.label}
+                title={item.label}
                 aria-current={active ? "page" : undefined}
                 onClick={() => {
                   switchTab(item.key);
                   setOpen(false);
                 }}
-                className={`flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
                   active
                     ? "bg-accent-soft text-ink"
                     : "text-ink-2 hover:bg-paper-3 hover:text-ink"
@@ -348,8 +356,9 @@ function DashboardSidebarContent({
             onOpenHelp();
             setOpen(false);
           }}
+          aria-label="Butuh bantuan"
           title="Butuh bantuan"
-          className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
         >
           <HelpCircle className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
           <motion.span
@@ -363,27 +372,12 @@ function DashboardSidebarContent({
           </motion.span>
         </button>
 
-        <Link
-          href="/?landing=1"
-          className="flex min-h-10 w-full items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 no-underline whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
-        >
-          <Home className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
-          <motion.span
-            animate={{
-              display: showLabel ? "inline-block" : "none",
-              opacity: showLabel ? 1 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-          >
-            Beranda Situs
-          </motion.span>
-        </Link>
-
         <button
           type="button"
           onClick={toggleTheme}
           aria-label={theme === "light" ? "Aktifkan mode gelap" : "Aktifkan mode terang"}
-          className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
+          title={theme === "light" ? "Mode Gelap" : "Mode Terang"}
+          className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
         >
           {theme === "light" ? (
             <Moon className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
@@ -400,6 +394,26 @@ function DashboardSidebarContent({
             {theme === "light" ? "Mode Gelap" : "Mode Terang"}
           </motion.span>
         </button>
+
+        <div className="my-1 border-t border-rule pt-1">
+          <Link
+            href="/?landing=1"
+            aria-label="Ke situs utama"
+            title="Ke situs utama"
+            className="flex min-h-11 w-full items-center gap-3 rounded-[var(--r-sm)] px-2.5 text-sm font-medium text-muted no-underline whitespace-nowrap transition-colors hover:bg-paper-3 hover:text-ink"
+          >
+            <ExternalLink className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
+            <motion.span
+              animate={{
+                display: showLabel ? "inline-block" : "none",
+                opacity: showLabel ? 1 : 0,
+              }}
+              transition={{ duration: 0.15 }}
+            >
+              Ke situs utama
+            </motion.span>
+          </Link>
+        </div>
 
         {confirmLogout && showLabel ? (
           <div className="flex items-center gap-1.5 pt-1">
@@ -569,16 +583,14 @@ export default function DashboardClient() {
     }
     setAuthReady(true);
     const t = params.get("tab") as TabKey | null;
-    if (t && ["beranda", "perangkat", "kanal", "target", "akun"].includes(t)) {
+    if (
+      t &&
+      ["beranda", "latihan", "nutrisi", "perangkat", "kanal", "target", "akun"].includes(t)
+    ) {
       setTab(t);
     }
     if (params.get("focus") === "today") {
-      setTab("beranda");
-      window.setTimeout(() => {
-        document
-          .getElementById("program-hari-ini")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 250);
+      setTab("latihan");
     }
     const oauthStatus = params.get("oauth");
     const oauthProvider = params.get("provider");
@@ -1388,6 +1400,8 @@ export default function DashboardClient() {
 
   const navItems: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
     { key: "beranda", label: "Beranda", icon: <Home size={16} strokeWidth={1.6} /> },
+    { key: "latihan", label: "Latihan", icon: <Dumbbell size={16} strokeWidth={1.6} /> },
+    { key: "nutrisi", label: "Nutrisi", icon: <Utensils size={16} strokeWidth={1.6} /> },
     { key: "perangkat", label: "Perangkat", icon: <Watch size={16} strokeWidth={1.6} /> },
     { key: "kanal", label: "Kanal", icon: <MessageSquare size={16} strokeWidth={1.6} /> },
     { key: "target", label: "Target", icon: <Target size={16} strokeWidth={1.6} /> },
@@ -1426,8 +1440,9 @@ export default function DashboardClient() {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
           <div className="space-y-0.5">
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-              {tab === "beranda" &&
-                `Halo, ${(state.user.displayName ?? "Pengguna").split(" ")[0]}!`}
+              {tab === "beranda" && "Ringkasan Hari Ini"}
+              {tab === "latihan" && "Latihan & Pemulihan"}
+              {tab === "nutrisi" && "Nutrisi & Asupan"}
               {tab === "perangkat" && "Perangkat & Sinkronisasi"}
               {tab === "kanal" && "Kanal & Notifikasi"}
               {tab === "target" && "Target Kesehatan"}
@@ -1435,40 +1450,19 @@ export default function DashboardClient() {
             </h1>
             <p className="text-sm text-muted">
               {demoMode
-                ? "Pratinjau data contoh — semua perubahan disimulasikan di browser."
+                ? "Pratinjau data contoh — semua perubahan hanya disimulasikan di browser."
                 : tab === "beranda"
-                  ? "Ringkasan aktivitas, kalori, dan pemulihan harianmu."
-                  : `${state.user.displayName ?? "Akun"} — akun terhubung`}
+                  ? `${(state.user.displayName ?? "Pengguna").split(" ")[0]} · ${activeSummary?.localDate ?? "Hari ini"}`
+                  : tab === "latihan"
+                    ? "Jadwal sesi, panduan gerakan, dan pemulihan."
+                    : tab === "nutrisi"
+                      ? "Kalori, protein, hidrasi, dan catatan makanan harian."
+                      : `${state.user.displayName ?? "Akun"} — akun terhubung`}
             </p>
           </div>
 
           <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
-            {tab === "beranda" && (
-              <button
-                type="button"
-                onClick={() =>
-                  applyWorkoutSettingsPatch({ enabled: !workoutEnabled })
-                }
-                aria-pressed={workoutEnabled}
-                className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors ${
-                  workoutEnabled
-                    ? "border-accent bg-accent-soft text-ink"
-                    : "border-rule bg-paper-2 text-muted hover:text-ink"
-                }`}
-              >
-                <Dumbbell
-                  size={14}
-                  className={workoutEnabled ? "text-accent" : "text-muted"}
-                />
-                <span>
-                  Program:{" "}
-                  <strong className="text-ink">
-                    {workoutEnabled ? MODE_META[workoutMode].shortLabel : "OFF"}
-                  </strong>
-                </span>
-              </button>
-            )}
-            {tab === "beranda" && state.summaries.length > 0 && (
+            {(tab === "beranda" || tab === "latihan" || tab === "nutrisi") && state.summaries.length > 0 && (
               <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 rounded-full border border-rule bg-paper-2 px-2 py-1">
                 <Button
                   variant="ghost"
@@ -1536,15 +1530,15 @@ export default function DashboardClient() {
           </Alert>
         )}
 
-        {/* SCREEN 3: BERANDA */}
-        {tab === "beranda" && (() => {
+        {/* SCREEN 3: BERANDA, LATIHAN, & NUTRISI */}
+        {(tab === "beranda" || tab === "latihan" || tab === "nutrisi") && (() => {
           const kcalNow = Math.round(activeSummary?.caloriesKcal ?? 0);
           const proteinNow = Math.round(activeSummary?.proteinGrams ?? 0);
           const carbsNow = Math.round(activeSummary?.carbsGrams ?? 0);
           const fatNow = Math.round(activeSummary?.fatGrams ?? 0);
           const waterNow = Math.round(activeSummary?.waterMl ?? 0);
           const stepsNow = activeSummary?.steps ?? 0;
-          // Phase 0.3: Pisahkan tidur tanggal aktif vs fallback tanggal sebelumnya
+          // Pisahkan tidur tanggal aktif vs fallback tanggal sebelumnya
           const activeDateSleepMin =
             activeSummary?.sleepMinutes && activeSummary.sleepMinutes > 0
               ? activeSummary.sleepMinutes
@@ -1563,7 +1557,6 @@ export default function DashboardClient() {
           const vigorous = activeSummary?.vigorousMinutes ?? 0;
           const azm =
             activeSummary?.activeZoneMinutes ?? moderate + vigorous * 2;
-          const totalMins = Math.max(1, light + moderate + vigorous);
           const actKcal = Math.round(activeSummary?.activityCaloriesKcal ?? 0);
           const boostMl =
             stepsNow >= 10000 || vigorous >= 15
@@ -1578,6 +1571,32 @@ export default function DashboardClient() {
           const ghConn = state.connections.find((c) => c.provider === "google_health");
           const ghOk = ghConn?.state === "connected";
           const kcalPct = Math.round((kcalNow / Math.max(1, targetCalories)) * 100);
+          const proteinPct = Math.round((proteinNow / Math.max(1, targetProtein)) * 100);
+          const waterPct = Math.round((waterNow / Math.max(1, waterGoal)) * 100);
+          const stepsPct = Math.round((stepsNow / 8000) * 100);
+
+          const activeDateStr =
+            activeSummary?.localDate ??
+            todaySummary?.localDate ??
+            new Date().toISOString().slice(0, 10);
+
+          const weekPreview = buildWeekSchedule(
+            activeDateStr,
+            {
+              mode: workoutMode,
+              equipment: workoutEquipment,
+              daysPerWeek: workoutDaysPerWeek,
+              experience: "beginner",
+              intervalVariant: "run_walk_1_1",
+              preferLowImpact: workoutPreferLowImpact,
+            },
+            state.summaries,
+            localReadinessByDate,
+            localStatusByDate,
+          );
+          const todayWorkoutPlan =
+            weekPreview.days.find((d) => d.localDate === activeDateStr) ??
+            weekPreview.days[weekPreview.days.length - 1];
 
           let exercises: Array<{
             title: string;
@@ -1593,8 +1612,6 @@ export default function DashboardClient() {
               // ignore malformed json
             }
           }
-          const hasActivity =
-            light > 0 || moderate > 0 || vigorous > 0 || azm > 0 || exercises.length > 0;
 
           const latestWeight =
             activeSummary?.weightKg ??
@@ -1605,35 +1622,65 @@ export default function DashboardClient() {
             state.settings?.anchorWeightKg;
 
           const recent7 = state.summaries.slice(-7);
-          const stepValues = recent7.map((s) => s.steps ?? 0);
-          const stepLabels = recent7.map((s) => {
-            const d = new Date(`${s.localDate}T00:00:00`);
-            return Number.isNaN(d.getTime())
-              ? s.localDate.slice(5)
-              : new Intl.DateTimeFormat("id-ID", { weekday: "short" }).format(d);
-          });
-          let peakDay: string | undefined;
-          if (stepValues.length > 0) {
-            const maxVal = Math.max(...stepValues);
-            if (maxVal > 0) {
-              const idx = stepValues.indexOf(maxVal);
-              peakDay = `Puncak: ${stepLabels[idx] ?? ""}`;
-            }
-          }
 
           const topFocus =
             sleepMin && sleepMin < 360
-              ? "Tidur semalam kurang (< 6 jam) — utamakan pemulihan, protein cukup, dan hindari latihan terlalu berat."
+              ? "Tidur semalam kurang dari 6 jam — utamakan pemulihan, protein cukup, dan hindari latihan berat."
               : azm === 0 && stepsNow < 3000
-                ? "Jalan kaki ringan 15–20 menit atau mulai sesi Moderate untuk membuka zona aktif hari ini."
+                ? "Jalan kaki ringan 15–20 menit atau mulai sesi latihan hari ini."
                 : remProtein > 25
-                  ? `Prioritaskan sumber protein (+${remProtein} g lagi) agar pemulihan aktivitas tetap optimal.`
+                  ? `Tambah sekitar ${remProtein} g protein lagi agar pemulihan tetap terjaga.`
                   : remWater > 500
-                    ? `Kejar hidrasi ${fmtID(remWater)} ml lagi agar keseimbangan cairan terjaga.`
+                    ? `Minum ${fmtID(remWater)} ml air lagi untuk mencapai target hidrasi.`
                     : sleepMin && sleepMin >= 420 && sleepMin <= 540
-                      ? "Tidur baik (7–9 jam) dan ritme nutrisi serta hidrasi seimbang — pertahankan."
-                      : "Ritme nutrisi, aktivitas, dan hidrasi Anda hari ini sudah seimbang — pertahankan.";
+                      ? "Tidur cukup (7–9 jam) dan ritme nutrisi serta hidrasi sudah seimbang."
+                      : "Ritme nutrisi, gerak, dan hidrasi hari ini sudah seimbang.";
           const sleepStatus = sleepQualityBadge(sleepMin);
+
+          // Status ringkas "sudah cukup atau belum hari ini?"
+          const metGoalsCount = [
+            kcalPct >= 80 && kcalPct <= 115,
+            proteinPct >= 80,
+            waterPct >= 80,
+            stepsNow >= 6000 || azm >= 20 || todayWorkoutPlan?.completed,
+          ].filter(Boolean).length;
+
+          const dailyVerdict =
+            metGoalsCount >= 3
+              ? "Hari ini sudah cukup baik"
+              : metGoalsCount >= 1
+                ? "Hari ini sedang berjalan, masih ada yang perlu dilengkapi"
+                : "Hari ini baru dimulai";
+
+          // 1 Aksi Utama ("Langkah berikutnya")
+          const primaryNextAction =
+            remWater >= 500
+              ? {
+                  label: `Catat +250 ml Air`,
+                  hint: `Kurang ${fmtID(remWater)} ml lagi dari target ${fmtID(waterGoal)} ml.`,
+                  onClick: () => void handleEnqueueCommand("log_water", { ml: 250 }),
+                }
+              : workoutEnabled &&
+                  todayWorkoutPlan &&
+                  !todayWorkoutPlan.completed &&
+                  todayWorkoutPlan.status !== "skipped" &&
+                  todayWorkoutPlan.session.modality !== "rest"
+                ? {
+                    label: `Mulai ${todayWorkoutPlan.session.title}`,
+                    hint: `Sesi sekitar ${todayWorkoutPlan.session.durationMinutes} menit sudah siap.`,
+                    onClick: () => switchTab("latihan"),
+                  }
+                : remProtein > 20
+                  ? {
+                      label: "Lihat Catatan Nutrisi",
+                      hint: `Masih butuh ${remProtein} g protein lagi hari ini.`,
+                      onClick: () => switchTab("nutrisi"),
+                    }
+                  : {
+                      label: "Lihat Jadwal Latihan",
+                      hint: "Semua metrik utama hari ini sudah terjaga.",
+                      onClick: () => switchTab("latihan"),
+                    };
 
           const coachSlides = [
             {
@@ -1651,12 +1698,12 @@ export default function DashboardClient() {
             },
             {
               tag: "Aktivitas & Zona",
-              read: `${azm} AZM`,
+              read: `${azm} mnt aktif`,
               title:
                 azm >= 30
-                  ? "Target 30 Active Zone Minutes hari ini tercapai."
-                  : `Tambah ${Math.max(1, 30 - azm)} mnt aktivitas sedang untuk capai 30 AZM.`,
-              body: `Ringan ${light} mnt · Moderate ${moderate} mnt · Vigorous ${vigorous} mnt (${fmtID(actKcal)} kkal).`,
+                  ? "Target 30 menit gerak aktif hari ini tercapai."
+                  : `Tambah ${Math.max(1, 30 - azm)} mnt aktivitas sedang untuk capai 30 menit aktif.`,
+              body: `Ringan ${light} mnt · Sedang ${moderate} mnt · Berat ${vigorous} mnt (${fmtID(actKcal)} kkal).`,
             },
             {
               tag: "Tidur & Hidrasi",
@@ -1720,7 +1767,6 @@ export default function DashboardClient() {
             Math.max(0, Math.round((kcalNow / Math.max(1, targetCalories)) * totalSegs)),
           );
 
-          // Dual-wave 7-day curve: prefer weight if >=2 points, else sleepMinutes, else steps
           const hasWeightTrend = recent7.filter((s) => typeof s.weightKg === "number").length >= 2;
           const rawWaveSeries = hasWeightTrend
             ? recent7.map((s) => s.weightKg ?? latestWeight ?? 70)
@@ -1751,82 +1797,418 @@ export default function DashboardClient() {
           const comparePath = buildSmoothPath(comparePoints);
           const lastWavePt = wavePoints[wavePoints.length - 1] ?? { x: 260, y: 36 };
 
-          return (
-            <div className="space-y-5">
-              {/* Row 1: 2x2 Metric Grid (5 cols) + Wide 7-Day Trend Card (7 cols) */}
-              <div className="grid gap-5 lg:grid-cols-12">
-                <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
-                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+          if (tab === "beranda") {
+            return (
+              <div className="space-y-5">
+                {/* 1. Ringkasan Hari Ini + 1 Aksi Utama */}
+                <Surface className="flex flex-col gap-4 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-accent">
+                        Langkah berikutnya
+                      </span>
+                      <span className="text-xs text-muted">
+                        · {metGoalsCount} dari 4 target terpenuhi
+                      </span>
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-semibold text-ink">
+                      {dailyVerdict}
+                    </h2>
+                    <p className="text-sm text-ink-2">
+                      {primaryNextAction.hint}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      variant="default"
+                      size="md"
+                      className="min-h-11 px-5"
+                      onClick={primaryNextAction.onClick}
+                    >
+                      {primaryNextAction.label}
+                      <ArrowRight size={16} />
+                    </Button>
+                  </div>
+                </Surface>
+
+                {/* 2. Ringkasan 4 Metrik (2x2 di mobile, 4 kolom di desktop) */}
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Kalori Hari Ini</span>
-                      <span className="text-[11px] font-mono text-accent bh-num">
+                      <span className="text-xs font-medium text-muted">Kalori</span>
+                      <span className="text-xs font-mono text-accent bh-num">
                         {kcalPct}%
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                    <div className="space-y-2">
+                      <div className="bh-figure text-xl sm:text-2xl text-ink">
                         <NumberFlow value={kcalNow} locales="id-ID" />
-                        <span className="ml-1 text-xs font-normal text-muted">kkal</span>
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / {fmtID(targetCalories)} kkal
+                        </span>
                       </div>
-                      <ArrowUp size={15} className="text-accent shrink-0" aria-hidden="true" />
+                      <div
+                        role="progressbar"
+                        aria-label="Progres kalori hari ini"
+                        aria-valuenow={kcalNow}
+                        aria-valuemin={0}
+                        aria-valuemax={targetCalories}
+                        className="h-2 w-full overflow-hidden rounded-full bg-track"
+                      >
+                        <div
+                          className="h-full rounded-full bg-accent transition-[width] duration-300"
+                          style={{ width: `${Math.min(100, Math.max(kcalNow > 0 ? 4 : 0, kcalPct))}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-muted bh-num">
+                        {remKcal > 0 ? `Sisa ${fmtID(remKcal)} kkal` : "Target tercapai"}
+                      </p>
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Protein</span>
-                      <span className="text-[11px] font-mono text-muted bh-num">
-                        /{targetProtein} g
+                      <span className="text-xs font-mono text-accent bh-num">
+                        {proteinPct}%
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                    <div className="space-y-2">
+                      <div className="bh-figure text-xl sm:text-2xl text-ink">
                         {proteinNow}
-                        <span className="ml-1 text-xs font-normal text-muted">g</span>
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / {targetProtein} g
+                        </span>
                       </div>
-                      <ArrowUp size={15} className="text-accent shrink-0" aria-hidden="true" />
+                      <div
+                        role="progressbar"
+                        aria-label="Progres protein hari ini"
+                        aria-valuenow={proteinNow}
+                        aria-valuemin={0}
+                        aria-valuemax={targetProtein}
+                        className="h-2 w-full overflow-hidden rounded-full bg-track"
+                      >
+                        <div
+                          className="h-full rounded-full bg-protein transition-[width] duration-300"
+                          style={{ width: `${Math.min(100, Math.max(proteinNow > 0 ? 4 : 0, proteinPct))}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-muted bh-num">
+                        {remProtein > 0 ? `Kurang ${remProtein} g lagi` : "Target tercapai"}
+                      </p>
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Langkah Harian</span>
-                      <span className="text-[11px] font-mono text-muted bh-num">
-                        {azm} AZM
+                      <span className="text-xs font-medium text-muted">Langkah</span>
+                      <span className="text-xs font-mono text-muted bh-num">
+                        {azm} mnt aktif
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                    <div className="space-y-2">
+                      <div className="bh-figure text-xl sm:text-2xl text-ink">
                         {stepsNow >= 1000
                           ? `${(stepsNow / 1000).toFixed(1)}`
                           : stepsNow}
                         <span className="ml-1 text-xs font-normal text-muted">
-                          {stepsNow >= 1000 ? "rb" : "lkh"}
+                          {stepsNow >= 1000 ? "rb" : "lkh"} / 8 rb
                         </span>
                       </div>
-                      <Activity size={15} className="text-accent shrink-0" aria-hidden="true" />
+                      <div
+                        role="progressbar"
+                        aria-label="Progres langkah harian"
+                        aria-valuenow={stepsNow}
+                        aria-valuemin={0}
+                        aria-valuemax={8000}
+                        className="h-2 w-full overflow-hidden rounded-full bg-track"
+                      >
+                        <div
+                          className="h-full rounded-full bg-water transition-[width] duration-300"
+                          style={{ width: `${Math.min(100, Math.max(stepsNow > 0 ? 4 : 0, stepsPct))}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-muted bh-num">
+                        {displayCardSleepMin
+                          ? `Tidur ${fmtDuration(displayCardSleepMin)}`
+                          : "Belum ada data tidur"}
+                      </p>
                     </div>
                   </Surface>
 
-                  <Surface className="flex flex-col justify-between gap-3 sm:gap-4 p-3.5 sm:p-5">
+                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">Hidrasi</span>
-                      <span className="text-[11px] font-mono text-muted bh-num">
-                        /{fmtID(waterGoal)} ml
+                      <span className="text-xs font-mono text-water bh-num">
+                        {waterPct}%
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                    <div className="space-y-2">
+                      <div className="bh-figure text-xl sm:text-2xl text-ink">
                         {fmtID(waterNow)}
-                        <span className="ml-1 text-xs font-normal text-muted">ml</span>
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / {fmtID(waterGoal)} ml
+                        </span>
                       </div>
-                      <span className="text-xs font-mono text-muted bh-num">
-                        {Math.round((waterNow / Math.max(1, waterGoal)) * 100)}%
-                      </span>
+                      <div
+                        role="progressbar"
+                        aria-label="Progres hidrasi hari ini"
+                        aria-valuenow={waterNow}
+                        aria-valuemin={0}
+                        aria-valuemax={waterGoal}
+                        className="h-2 w-full overflow-hidden rounded-full bg-track"
+                      >
+                        <div
+                          className="h-full rounded-full bg-water transition-[width] duration-300"
+                          style={{ width: `${Math.min(100, Math.max(waterNow > 0 ? 4 : 0, waterPct))}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleEnqueueCommand("log_water", { ml: 250 })}
+                          className="inline-flex min-h-8 items-center rounded-full border border-rule bg-paper px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+                        >
+                          +250 ml
+                        </button>
+                      </div>
                     </div>
                   </Surface>
                 </div>
 
+                {/* 3. Kartu Ringkas Latihan Hari Ini */}
+                <Surface className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                      <Dumbbell size={18} strokeWidth={1.75} />
+                    </span>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-semibold text-ink">
+                          {workoutEnabled && todayWorkoutPlan
+                            ? todayWorkoutPlan.session.title
+                            : "Program Latihan Hari Ini"}
+                        </h2>
+                        {workoutEnabled && todayWorkoutPlan?.completed && (
+                          <Badge variant="ok">Selesai</Badge>
+                        )}
+                        {workoutEnabled && todayWorkoutPlan?.status === "skipped" && (
+                          <Badge variant="outline">Dilewati</Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted">
+                        {workoutEnabled && todayWorkoutPlan
+                          ? todayWorkoutPlan.session.modality === "rest"
+                            ? "Hari istirahat & pemulihan — tetap jaga langkah ringan dan hidrasi."
+                            : `Sekitar ${todayWorkoutPlan.session.durationMinutes} menit · ${todayWorkoutPlan.session.moves.length} langkah`
+                          : "Aktifkan panduan latihan harian sesuai alat dan waktumu."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      variant={workoutEnabled ? "default" : "secondary"}
+                      className="min-h-11 px-5"
+                      onClick={() => {
+                        if (!workoutEnabled) {
+                          void applyWorkoutSettingsPatch({ enabled: true });
+                        }
+                        switchTab("latihan");
+                      }}
+                    >
+                      {workoutEnabled
+                        ? todayWorkoutPlan?.completed
+                          ? "Lihat Sesi"
+                          : "Mulai"
+                        : "Aktifkan & Mulai"}
+                    </Button>
+                  </div>
+                </Surface>
+              </div>
+            );
+          }
+
+          if (tab === "latihan") {
+            return (
+              <div className="space-y-5">
+                {workoutEnabled ? (
+                  <TodayProgramCard
+                    activeDate={activeDateStr}
+                    mode={workoutMode}
+                    equipment={workoutEquipment}
+                    daysPerWeek={workoutDaysPerWeek}
+                    preferLowImpact={workoutPreferLowImpact}
+                    proteinPerKg={workoutProteinPerKg}
+                    smoothedWeight={smoothedWeightInfo}
+                    activeDateSleepMinutes={activeDateSleepMin}
+                    lastSyncedSleepDate={
+                      isFallbackSleep ? latestSleepSummary?.localDate : undefined
+                    }
+                    caloriesNow={kcalNow}
+                    targetCalories={targetCalories}
+                    proteinNow={proteinNow}
+                    targetProtein={targetProtein}
+                    waterNow={waterNow}
+                    summaries={state.summaries}
+                    hasGoogleHealthConnected={ghOk}
+                    localReadinessByDate={localReadinessByDate}
+                    localStatusByDate={localStatusByDate}
+                    onChangeMode={(m) => applyWorkoutSettingsPatch({ mode: m })}
+                    onChangeEquipment={(eq) =>
+                      applyWorkoutSettingsPatch({ equipment: eq })
+                    }
+                    onChangeReadiness={(dateStr, readiness) =>
+                      handleSetWorkoutDayState({ localDate: dateStr, readiness })
+                    }
+                    onSetSessionStatus={(dateStr, status, sessionKey, sessionTitle) =>
+                      handleSetWorkoutDayState({
+                        localDate: dateStr,
+                        status,
+                        sessionKey,
+                        sessionTitle,
+                      })
+                    }
+                    onQuickAddWater={(ml) =>
+                      handleEnqueueCommand("log_water", { ml })
+                    }
+                    onOpenTargetSettings={() => switchTab("target")}
+                    onDisableProgram={() =>
+                      applyWorkoutSettingsPatch({ enabled: false })
+                    }
+                  />
+                ) : (
+                  <Surface className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1">
+                      <h2 className="text-base font-semibold text-ink">
+                        Program latihan belum diaktifkan
+                      </h2>
+                      <p className="text-sm text-muted">
+                        Aktifkan jadwal latihan mingguan dengan panduan gerakan langkah demi langkah.
+                      </p>
+                    </div>
+                    <Button
+                      variant="default"
+                      className="min-h-11 shrink-0"
+                      onClick={() => void applyWorkoutSettingsPatch({ enabled: true })}
+                    >
+                      Aktifkan Program Latihan
+                    </Button>
+                  </Surface>
+                )}
+
+                {/* Ringkasan Aktivitas & Pemulihan */}
+                <div className="grid gap-5 md:grid-cols-2">
+                  <Surface className="flex flex-col justify-between gap-4 p-5 sm:p-6">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-muted">
+                          {activeSlide.tag}
+                        </span>
+                        <span className="text-xs font-mono text-muted bh-num">
+                          {activeSlide.read}
+                        </span>
+                      </div>
+                      <h2 className="text-base font-semibold text-ink">
+                        {activeSlide.title}
+                      </h2>
+                      <p className="text-sm text-ink-2">{activeSlide.body}</p>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-rule pt-3">
+                      <span className="font-mono text-xs text-muted bh-num">
+                        {(coachSlide % coachSlides.length) + 1}/{coachSlides.length}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="icon-sm"
+                          aria-label="Insight sebelumnya"
+                          onClick={() =>
+                            setCoachSlide((prev) => (prev - 1 + coachSlides.length) % coachSlides.length)
+                          }
+                        >
+                          <ChevronLeft size={14} />
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="icon-sm"
+                          aria-label="Insight berikutnya"
+                          onClick={() => setCoachSlide((prev) => (prev + 1) % coachSlides.length)}
+                        >
+                          <ChevronRight size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  </Surface>
+
+                  <Surface className="flex flex-col justify-between gap-4 p-5 sm:p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex size-8 items-center justify-center rounded-full bg-paper-3 text-ink">
+                          <Moon size={15} strokeWidth={1.75} />
+                        </span>
+                        <div>
+                          <h2 className="text-sm font-semibold text-ink">Tidur &amp; Berat</h2>
+                          <p className="text-xs text-muted">
+                            {latestSleepSummary?.localDate
+                              ? `Tidur ${latestSleepSummary.localDate}`
+                              : "Tren 7 hari"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="block font-mono text-xs font-semibold text-ink bh-num">
+                          {typeof latestWeight === "number"
+                            ? `${latestWeight.toFixed(1)} kg`
+                            : "Belum dicatat"}
+                        </span>
+                        <span className="block text-xs text-muted">Berat badan</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-3 border-t border-rule pt-3">
+                      <div>
+                        <span className="block text-xs text-muted">
+                          {isFallbackSleep
+                            ? `Terakhir sinkron (${latestSleepSummary?.localDate})`
+                            : "Tidur semalam"}
+                        </span>
+                        <div className="bh-figure text-2xl text-ink">
+                          {displayCardSleepMin
+                            ? fmtDuration(displayCardSleepMin)
+                            : "Belum ada"}
+                        </div>
+                      </div>
+                      <div className="text-right space-y-0.5">
+                        <span className="block text-xs text-muted">
+                          Target tidur 7–9 jam
+                        </span>
+                        <span
+                          className={`block text-xs font-semibold ${
+                            isFallbackSleep
+                              ? "text-muted"
+                              : sleepStatus.variant === "ok"
+                                ? "text-success"
+                                : sleepStatus.variant === "warn"
+                                  ? "text-accent"
+                                  : "text-muted"
+                          }`}
+                        >
+                          {isFallbackSleep
+                            ? "Hari ini belum sinkron"
+                            : sleepStatus.label}
+                        </span>
+                      </div>
+                    </div>
+                  </Surface>
+                </div>
+              </div>
+            );
+          }
+
+          // tab === "nutrisi"
+          return (
+            <div className="space-y-5">
+              <div className="grid gap-5 lg:grid-cols-12">
                 <Surface className="lg:col-span-7 flex flex-col justify-between gap-4 p-5 sm:p-6">
                   <header className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
@@ -1902,32 +2284,30 @@ export default function DashboardClient() {
                         y2="134"
                         stroke="var(--color-accent)"
                         strokeWidth="1.5"
-                        style={{ transition: "x1 120ms ease-out, x2 120ms ease-out" }}
                       />
                       <circle
                         cx={activeRibbonPt.x}
                         cy={ribbonMidY}
                         r="4"
                         fill="var(--color-accent)"
-                        style={{ transition: "cx 120ms ease-out" }}
                       />
                     </svg>
                     <div
-                      className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-150 ease-out"
+                      className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
                       style={{ left: `${clampedPillLeft}%` }}
                     >
                       <div className="rounded-full border border-rule-strong bg-paper-2 px-3 py-1.5 text-center shadow-pop whitespace-nowrap">
                         <span className="block font-mono text-xs font-semibold text-ink bh-num">
                           {activeRibbonPt.label} · {fmtID(activeRibbonPt.kcal)} kkal
                         </span>
-                        <span className="block font-mono text-[10px] text-muted bh-num">
+                        <span className="block font-mono text-xs text-muted bh-num">
                           {activeRibbonPt.protein > 0
                             ? `${activeRibbonPt.protein} g protein`
                             : "Belum ada catatan"}
                         </span>
                       </div>
                     </div>
-                    <div className="mt-1 flex justify-between text-[11px] font-mono bh-num">
+                    <div className="mt-1 flex justify-between text-xs font-mono bh-num">
                       {ribbonPts.map((p, i) => (
                         <button
                           key={`${p.label}-${i}`}
@@ -1939,7 +2319,7 @@ export default function DashboardClient() {
                               setSelectedDate(p.fullDate);
                             }
                           }}
-                          className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
+                          className={`min-h-11 cursor-pointer rounded px-1.5 transition-colors ${
                             i === activeRibbonIdx
                               ? "font-semibold text-accent"
                               : "text-muted hover:text-ink"
@@ -1951,25 +2331,27 @@ export default function DashboardClient() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 border-t border-rule pt-3.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-muted">Catat cepat</span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="min-h-11 sm:min-h-0"
-                        onClick={() => handleEnqueueCommand("log_water", { ml: 250 })}
-                      >
-                        +250 ml Air
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="min-h-11 sm:min-h-0"
-                        onClick={() => handleEnqueueCommand("log_water", { ml: 500 })}
-                      >
-                        +500 ml Air
-                      </Button>
+                  <div className="flex flex-col gap-4 border-t border-rule pt-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-medium text-muted">Tambah air minum</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="min-h-11"
+                          onClick={() => handleEnqueueCommand("log_water", { ml: 250 })}
+                        >
+                          +250 ml Air
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="min-h-11"
+                          onClick={() => handleEnqueueCommand("log_water", { ml: 500 })}
+                        >
+                          +500 ml Air
+                        </Button>
+                      </div>
                     </div>
                     <form
                       onSubmit={(e) => {
@@ -1982,105 +2364,35 @@ export default function DashboardClient() {
                         setQuickWeight("");
                         void handleEnqueueCommand("log_weight", { kg });
                       }}
-                      className="flex w-full sm:w-auto items-center gap-2"
+                      className="space-y-1.5"
                     >
-                      <label htmlFor="quick-weight-input" className="sr-only">
-                        Berat badan (kg)
+                      <label htmlFor="quick-weight-input" className="block text-xs font-medium text-muted">
+                        Catat berat badan (kg)
                       </label>
-                      <Input
-                        id="quick-weight-input"
-                        type="text"
-                        inputMode="decimal"
-                        value={quickWeight}
-                        onChange={(e) => setQuickWeight(e.target.value)}
-                        placeholder="Berat (kg)"
-                        className="h-11 sm:h-8 flex-1 min-w-0 sm:w-28 text-sm sm:text-xs"
-                      />
-                      <Button
-                        type="submit"
-                        variant="default"
-                        size="sm"
-                        className="min-h-11 sm:min-h-0 px-4 sm:px-3"
-                      >
-                        Simpan
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="quick-weight-input"
+                          type="text"
+                          inputMode="decimal"
+                          value={quickWeight}
+                          onChange={(e) => setQuickWeight(e.target.value)}
+                          placeholder="Mis. 68,5"
+                          className="h-11 w-32 text-sm"
+                        />
+                        <Button
+                          type="submit"
+                          variant="default"
+                          size="sm"
+                          className="min-h-11 px-4"
+                        >
+                          Simpan
+                        </Button>
+                      </div>
                     </form>
                   </div>
                 </Surface>
-              </div>
 
-              {/* Row 2: 3-col Coach Card + Segmented Calories Card + Dual-Wave Weight/Sleep Card */}
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-12">
-                <Surface
-                  className="lg:col-span-4 flex flex-col justify-between gap-5 p-5 sm:p-6"
-                  style={{
-                    background:
-                      "linear-gradient(145deg, color-mix(in oklab, var(--data-water) 14%, var(--color-paper-2)), color-mix(in oklab, var(--color-accent) 24%, var(--color-paper-2)))",
-                  }}
-                  onMouseEnter={() => setCoachPaused(true)}
-                  onMouseLeave={() => setCoachPaused(false)}
-                >
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={coachSlide % coachSlides.length}
-                      initial={{ opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
-                      transition={{ duration: 0.35, ease: "easeOut" }}
-                      className="space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex size-7 items-center justify-center rounded-full bg-paper-2 text-accent shadow-card">
-                            <Target size={14} strokeWidth={1.75} />
-                          </span>
-                          <div>
-                            <span className="block font-semibold text-ink">{activeSlide.tag}</span>
-                            <span className="block text-[11px] text-muted">{activeSlide.read}</span>
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-medium text-muted">BlancHealth Coach</span>
-                      </div>
-
-                      <h2 className="text-lg font-semibold leading-snug text-ink">
-                        {activeSlide.title}
-                      </h2>
-                      <p className="text-xs leading-relaxed text-ink-2">
-                        {activeSlide.body}
-                      </p>
-                    </motion.div>
-                  </AnimatePresence>
-
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="font-mono text-xs font-medium text-ink bh-num">
-                      {(coachSlide % coachSlides.length) + 1}/{coachSlides.length}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="secondary"
-                        size="icon-sm"
-                        className="rounded-full bg-paper-2/85"
-                        aria-label="Tips sebelumnya"
-                        onClick={() =>
-                          setCoachSlide((prev) => (prev - 1 + coachSlides.length) % coachSlides.length)
-                        }
-                      >
-                        <ChevronLeft size={14} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="icon-sm"
-                        className="rounded-full bg-paper-2/85"
-                        aria-label="Tips berikutnya"
-                        onClick={() => setCoachSlide((prev) => (prev + 1) % coachSlides.length)}
-                      >
-                        <ChevronRight size={14} />
-                      </Button>
-                    </div>
-                  </div>
-                </Surface>
-
-                <Surface className="lg:col-span-4 flex flex-col justify-between gap-5 p-5 sm:p-6">
+                <Surface className="lg:col-span-5 flex flex-col justify-between gap-5 p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -2088,14 +2400,14 @@ export default function DashboardClient() {
                       </span>
                       <div>
                         <h2 className="text-sm font-semibold text-ink">Kalori &amp; Makro</h2>
-                        <p className="text-[11px] text-muted">Keseimbangan asupan harian</p>
+                        <p className="text-xs text-muted">Keseimbangan asupan harian</p>
                       </div>
                     </div>
                     <div className="text-right">
                       <span className="block font-mono text-xs font-semibold text-ink bh-num">
                         {fmtID(targetCalories)} kkal
                       </span>
-                      <span className="block text-[11px] text-muted">Target harian</span>
+                      <span className="block text-xs text-muted">Target harian</span>
                     </div>
                   </div>
 
@@ -2104,10 +2416,10 @@ export default function DashboardClient() {
                       <span className="bh-figure text-3xl sm:text-4xl text-ink">
                         <NumberFlow value={kcalNow} locales="id-ID" />
                       </span>
-                      <span className="text-sm text-muted">/kkal</span>
+                      <span className="text-sm text-muted">/ {fmtID(targetCalories)} kkal</span>
                     </div>
 
-                    <div className="flex justify-between text-[11px] font-mono text-muted bh-num">
+                    <div className="flex justify-between text-xs font-mono text-muted bh-num">
                       <span>0</span>
                       <span>{fmtID(targetCalories)}</span>
                     </div>
@@ -2131,187 +2443,27 @@ export default function DashboardClient() {
                   <div className="grid grid-cols-3 gap-3 border-t border-rule pt-3 text-xs">
                     <div>
                       <strong className="block font-mono text-sm font-semibold text-ink bh-num">
-                        {carbsNow} <span className="text-[11px] font-normal text-muted">g</span>
+                        {carbsNow} <span className="text-xs font-normal text-muted">g</span>
                       </strong>
-                      <span className="text-[11px] text-muted">Karbohidrat</span>
+                      <span className="text-xs text-muted">Karbohidrat</span>
                     </div>
                     <div>
                       <strong className="block font-mono text-sm font-semibold text-ink bh-num">
-                        {proteinNow} <span className="text-[11px] font-normal text-muted">g</span>
+                        {proteinNow} <span className="text-xs font-normal text-muted">g</span>
                       </strong>
-                      <span className="text-[11px] text-muted">Protein</span>
+                      <span className="text-xs text-muted">Protein</span>
                     </div>
                     <div>
                       <strong className="block font-mono text-sm font-semibold text-ink bh-num">
-                        {fatNow} <span className="text-[11px] font-normal text-muted">g</span>
+                        {fatNow} <span className="text-xs font-normal text-muted">g</span>
                       </strong>
-                      <span className="text-[11px] text-muted">Lemak</span>
-                    </div>
-                  </div>
-                </Surface>
-
-                <Surface className="md:col-span-2 lg:col-span-4 flex flex-col justify-between gap-4 p-5 sm:p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex size-8 items-center justify-center rounded-full bg-paper-3 text-ink">
-                        <Moon size={15} strokeWidth={1.75} />
-                      </span>
-                      <div>
-                        <h2 className="text-sm font-semibold text-ink">Tidur &amp; Berat</h2>
-                        <p className="text-[11px] text-muted">
-                          {latestSleepSummary?.localDate
-                            ? `Tidur ${latestSleepSummary.localDate}`
-                            : "Tren 7 hari"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="block font-mono text-xs font-semibold text-ink bh-num">
-                        {typeof latestWeight === "number"
-                          ? `${latestWeight.toFixed(1)} kg`
-                          : "Belum dicatat"}
-                      </span>
-                      <span className="block text-[11px] text-muted">Berat badan</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-muted">
-                      <span>7 hari terakhir</span>
-                      <span>
-                        {hasWeightTrend ? "Tren berat" : "Tren tidur & pemulihan"}
-                      </span>
-                    </div>
-                    <svg
-                      viewBox="0 0 260 66"
-                      className="h-16 w-full overflow-visible"
-                      role="img"
-                      aria-label="Kurva tren berat badan dan tidur"
-                    >
-                      <line
-                        x1="0"
-                        y1="36"
-                        x2="260"
-                        y2="36"
-                        stroke="var(--color-rule)"
-                        strokeDasharray="3 3"
-                      />
-                      <path
-                        d={comparePath}
-                        fill="none"
-                        stroke="var(--color-rule-strong)"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d={wavePath}
-                        fill="none"
-                        stroke="var(--data-water)"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <circle
-                        cx={lastWavePt.x}
-                        cy={lastWavePt.y}
-                        r="4.5"
-                        fill="var(--color-accent)"
-                        stroke="var(--color-paper-2)"
-                        strokeWidth="2"
-                      />
-                    </svg>
-                  </div>
-
-                  <div className="flex items-end justify-between gap-3 border-t border-rule pt-3">
-                    <div>
-                      <span className="block text-[11px] text-muted">
-                        {isFallbackSleep
-                          ? `Terakhir sinkron (${latestSleepSummary?.localDate})`
-                          : "Tidur semalam"}
-                      </span>
-                      <div className="bh-figure text-3xl text-ink">
-                        {displayCardSleepMin
-                          ? fmtDuration(displayCardSleepMin)
-                          : "Belum ada"}
-                      </div>
-                    </div>
-                    <div className="text-right space-y-0.5">
-                      <span className="block text-[11px] text-muted">
-                        Target tidur 7–9 jam
-                      </span>
-                      <span
-                        className={`block text-xs font-semibold ${
-                          isFallbackSleep
-                            ? "text-muted"
-                            : sleepStatus.variant === "ok"
-                              ? "text-success"
-                              : sleepStatus.variant === "warn"
-                                ? "text-accent"
-                                : "text-muted"
-                        }`}
-                      >
-                        {isFallbackSleep
-                          ? "Hari ini belum sinkron"
-                          : sleepStatus.label}
-                      </span>
+                      <span className="text-xs text-muted">Lemak</span>
                     </div>
                   </div>
                 </Surface>
               </div>
 
-              {/* Row 2.5: Section Program Olahraga & Animasi Workout (hanya tampil saat Toggle ON) */}
-              {workoutEnabled && (
-                <TodayProgramCard
-                  activeDate={
-                    activeSummary?.localDate ??
-                    todaySummary?.localDate ??
-                    new Date().toISOString().slice(0, 10)
-                  }
-                  mode={workoutMode}
-                  equipment={workoutEquipment}
-                  daysPerWeek={workoutDaysPerWeek}
-                  preferLowImpact={workoutPreferLowImpact}
-                  proteinPerKg={workoutProteinPerKg}
-                  smoothedWeight={smoothedWeightInfo}
-                  activeDateSleepMinutes={activeDateSleepMin}
-                  lastSyncedSleepDate={
-                    isFallbackSleep ? latestSleepSummary?.localDate : undefined
-                  }
-                  caloriesNow={kcalNow}
-                  targetCalories={targetCalories}
-                  proteinNow={proteinNow}
-                  targetProtein={targetProtein}
-                  waterNow={waterNow}
-                  summaries={state.summaries}
-                  hasGoogleHealthConnected={ghOk}
-                  localReadinessByDate={localReadinessByDate}
-                  localStatusByDate={localStatusByDate}
-                  onChangeMode={(m) => applyWorkoutSettingsPatch({ mode: m })}
-                  onChangeEquipment={(eq) =>
-                    applyWorkoutSettingsPatch({ equipment: eq })
-                  }
-                  onChangeReadiness={(dateStr, readiness) =>
-                    handleSetWorkoutDayState({ localDate: dateStr, readiness })
-                  }
-                  onSetSessionStatus={(dateStr, status, sessionKey, sessionTitle) =>
-                    handleSetWorkoutDayState({
-                      localDate: dateStr,
-                      status,
-                      sessionKey,
-                      sessionTitle,
-                    })
-                  }
-                  onQuickAddWater={(ml) =>
-                    handleEnqueueCommand("log_water", { ml })
-                  }
-                  onOpenTargetSettings={() => switchTab("target")}
-                  onDisableProgram={() =>
-                    applyWorkoutSettingsPatch({ enabled: false })
-                  }
-                />
-              )}
-
-              {/* Row 3: Catatan makanan */}
+              {/* Catatan makanan */}
               <Surface className="space-y-4">
                 <header className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -2325,7 +2477,7 @@ export default function DashboardClient() {
                     </p>
                   </div>
                   {demoMode && isViewingLatest && (
-                    <Badge variant="outline">Contoh</Badge>
+                    <Badge variant="outline">Data Contoh</Badge>
                   )}
                 </header>
 
@@ -2411,7 +2563,7 @@ export default function DashboardClient() {
                       href="https://t.me/blanchealthbot"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 shrink-0 items-center justify-center rounded-well bg-accent px-3 text-xs font-medium text-accent-ink no-underline transition-colors hover:bg-accent-hover"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-well bg-accent px-4 text-xs font-medium text-accent-ink no-underline transition-colors hover:bg-accent-hover"
                     >
                       Buka @blanchealthbot
                     </a>
@@ -3334,7 +3486,7 @@ export default function DashboardClient() {
         <div className="relative flex h-16 items-stretch drop-shadow-[0_12px_28px_rgba(0,0,0,0.28)]">
           {/* Left wing */}
           <div className="grid flex-1 grid-cols-2 items-center rounded-l-[28px] border-y border-l border-rule bg-paper-2/95 pl-2 backdrop-blur-md">
-            {(["perangkat", "kanal"] as TabKey[]).map((key) => {
+            {(["latihan", "nutrisi"] as TabKey[]).map((key) => {
               const item = navItems.find((n) => n.key === key)!;
               const active = tab === key;
               return (
@@ -3422,7 +3574,7 @@ export default function DashboardClient() {
 
           {/* Right wing */}
           <div className="grid flex-1 grid-cols-2 items-center rounded-r-[28px] border-y border-r border-rule bg-paper-2/95 pr-2 backdrop-blur-md">
-            {(["target", "akun"] as TabKey[]).map((key) => {
+            {(["perangkat", "target"] as TabKey[]).map((key) => {
               const item = navItems.find((n) => n.key === key)!;
               const active = tab === key;
               return (

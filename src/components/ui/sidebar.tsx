@@ -1,7 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 import React, { useState, createContext, useContext } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconMenu2, IconX } from "@tabler/icons-react";
 
 interface Links {
@@ -84,6 +84,7 @@ export const DesktopSidebar = ({
   ...props
 }: React.ComponentProps<typeof motion.div>) => {
   const { open, setOpen, animate } = useSidebar();
+  const prefersReducedMotion = useReducedMotion();
   return (
     <motion.aside
       aria-label="Navigasi dashboard"
@@ -94,11 +95,14 @@ export const DesktopSidebar = ({
       animate={{
         width: animate ? (open ? "256px" : "68px") : "256px",
       }}
-      transition={{
-        type: "spring",
-        stiffness: 260,
-        damping: 30,
-      }}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0 }
+          : {
+              duration: 0.18,
+              ease: [0.22, 1, 0.36, 1],
+            }
+      }
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       {...props}
@@ -114,6 +118,7 @@ export const MobileSidebar = ({
   ...props
 }: React.ComponentProps<"div">) => {
   const { open, setOpen } = useSidebar();
+  const prefersReducedMotion = useReducedMotion();
   return (
     <>
       <div
@@ -156,10 +161,14 @@ export const MobileSidebar = ({
             initial={{ x: "-100%", opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: "-100%", opacity: 0 }}
-            transition={{
-              duration: 0.25,
-              ease: "easeInOut",
-            }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : {
+                    duration: 0.2,
+                    ease: "easeInOut",
+                  }
+            }
             className={cn(
               "fixed inset-0 z-[100] flex h-dvh w-full flex-col justify-between bg-paper-2 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:hidden",
               className,
