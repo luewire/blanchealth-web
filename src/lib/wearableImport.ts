@@ -121,12 +121,19 @@ function parseCsvIntoMap(
     if (!dateStr) continue;
 
     if (provider === "whoop") {
-      const sleepMin =
-        parseNum(r["asleep duration (min)"]) ??
-        parseNum(r["in bed duration (min)"]);
-      const cal =
-        parseNum(r["energy burned (cal)"]) ??
-        parseNum(r["calories burned"]);
+      const isNap = (r["nap"] ?? "").trim().toLowerCase() === "true";
+      const sleepMin = isNap
+        ? undefined
+        : (parseNum(r["asleep duration (min)"]) ??
+          parseNum(r["in bed duration (min)"]));
+      // Hindari menjumlahkan 24h Total TDEE dari physiological_cycles.csv ke kalori aktivitas;
+      // hanya ambil kalori baris latihan (workouts.csv).
+      const isWorkoutRow = Boolean(
+        r["workout start time"] || r["activity name"] || r["sport name"],
+      );
+      const cal = isWorkoutRow
+        ? (parseNum(r["energy burned (cal)"]) ?? parseNum(r["calories burned"]))
+        : undefined;
       const weight =
         parseNum(r["weight (kg)"]) ?? parseNum(r["weight_kilogram"]);
       mergeRow(map, dateStr, {

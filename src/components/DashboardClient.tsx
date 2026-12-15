@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Clipboard,
   Download,
+  Dumbbell,
   HelpCircle,
   Home,
   KeyRound,
@@ -32,9 +33,20 @@ import {
 import { anyApi } from "convex/server";
 import {
   DashboardState,
+  WorkoutEquipment,
+  WorkoutMode,
+  WorkoutReadiness,
   getConvexClient,
   getRealtimeConvexClient,
 } from "@/lib/convexClient";
+import {
+  EQUIPMENT_META,
+  MODE_META,
+  baselineWaterMl,
+  computeSmoothedWeight,
+  roundProtein5g,
+} from "@/lib/workoutProgram";
+import { TodayProgramCard } from "@/components/workout/TodayProgramCard";
 import { maskSecret, sealSecretForVps } from "@/lib/crypto";
 import { parseWearableExportFile } from "@/lib/wearableImport";
 import { fmtDuration, fmtID } from "@/lib/utils";
@@ -469,6 +481,28 @@ export default function DashboardClient() {
   const [targetCalories, setTargetCalories] = useState(2000);
   const [targetProtein, setTargetProtein] = useState(90);
   const [targetWater, setTargetWater] = useState(2000);
+  const [workoutEnabled, setWorkoutEnabled] = useState(false);
+  const [workoutMode, setWorkoutMode] = useState<WorkoutMode>("hybrid");
+  const [workoutEquipment, setWorkoutEquipment] =
+    useState<WorkoutEquipment>("gym");
+  const [workoutDaysPerWeek, setWorkoutDaysPerWeek] = useState(4);
+  const [workoutPreferLowImpact, setWorkoutPreferLowImpact] = useState(false);
+  const [workoutProteinPerKg, setWorkoutProteinPerKg] = useState(1.6);
+  const [manualCaloriesBackup, setManualCaloriesBackup] = useState<
+    number | undefined
+  >(undefined);
+  const [manualProteinBackup, setManualProteinBackup] = useState<
+    number | undefined
+  >(undefined);
+  const [manualWaterBackup, setManualWaterBackup] = useState<
+    number | undefined
+  >(undefined);
+  const [localReadinessByDate, setLocalReadinessByDate] = useState<
+    Record<string, WorkoutReadiness>
+  >({});
+  const [localCompletedByDate, setLocalCompletedByDate] = useState<
+    Record<string, boolean | undefined>
+  >({});
 
   // Source priorities per metric
   const [sleepOrder, setSleepOrder] = useState(["google_health", "whoop", "garmin_agg"]);
@@ -537,6 +571,14 @@ export default function DashboardClient() {
     if (t && ["beranda", "perangkat", "kanal", "target", "akun"].includes(t)) {
       setTab(t);
     }
+    if (params.get("focus") === "today") {
+      setTab("beranda");
+      window.setTimeout(() => {
+        document
+          .getElementById("program-hari-ini")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 250);
+    }
     const oauthStatus = params.get("oauth");
     const oauthProvider = params.get("provider");
     if (oauthStatus === "verifying") {
@@ -599,6 +641,21 @@ export default function DashboardClient() {
         if (data.settings.targetCalories) setTargetCalories(data.settings.targetCalories);
         if (data.settings.targetProteinGrams) setTargetProtein(data.settings.targetProteinGrams);
         if (data.settings.targetWaterMl) setTargetWater(data.settings.targetWaterMl);
+        if (data.settings.workoutProgramEnabled !== undefined)
+          setWorkoutEnabled(data.settings.workoutProgramEnabled);
+        if (data.settings.workoutProgramMode)
+          setWorkoutMode(data.settings.workoutProgramMode);
+        if (data.settings.workoutEquipment)
+          setWorkoutEquipment(data.settings.workoutEquipment);
+        if (data.settings.workoutDaysPerWeek)
+          setWorkoutDaysPerWeek(data.settings.workoutDaysPerWeek);
+        if (data.settings.workoutPreferLowImpact !== undefined)
+          setWorkoutPreferLowImpact(data.settings.workoutPreferLowImpact);
+        if (data.settings.workoutProteinPerKg)
+          setWorkoutProteinPerKg(data.settings.workoutProteinPerKg);
+        setManualCaloriesBackup(data.settings.manualCaloriesBackup);
+        setManualProteinBackup(data.settings.manualProteinBackup);
+        setManualWaterBackup(data.settings.manualWaterBackup);
       }
       if (data?.user.primaryChannel) setPrimaryChannel(data.user.primaryChannel);
     } catch (e) {
@@ -648,6 +705,21 @@ export default function DashboardClient() {
             setTargetProtein(data.settings.targetProteinGrams);
           if (data.settings.targetWaterMl)
             setTargetWater(data.settings.targetWaterMl);
+          if (data.settings.workoutProgramEnabled !== undefined)
+            setWorkoutEnabled(data.settings.workoutProgramEnabled);
+          if (data.settings.workoutProgramMode)
+            setWorkoutMode(data.settings.workoutProgramMode);
+          if (data.settings.workoutEquipment)
+            setWorkoutEquipment(data.settings.workoutEquipment);
+          if (data.settings.workoutDaysPerWeek)
+            setWorkoutDaysPerWeek(data.settings.workoutDaysPerWeek);
+          if (data.settings.workoutPreferLowImpact !== undefined)
+            setWorkoutPreferLowImpact(data.settings.workoutPreferLowImpact);
+          if (data.settings.workoutProteinPerKg)
+            setWorkoutProteinPerKg(data.settings.workoutProteinPerKg);
+          setManualCaloriesBackup(data.settings.manualCaloriesBackup);
+          setManualProteinBackup(data.settings.manualProteinBackup);
+          setManualWaterBackup(data.settings.manualWaterBackup);
         }
         if (data?.user.primaryChannel) setPrimaryChannel(data.user.primaryChannel);
       },
@@ -679,6 +751,16 @@ export default function DashboardClient() {
         targetCalories: Number(targetCalories),
         targetProteinGrams: Number(targetProtein),
         targetWaterMl: Number(targetWater),
+        workoutProgramEnabled: workoutEnabled,
+        workoutProgramMode: workoutMode,
+        workoutEquipment,
+        workoutDaysPerWeek: Number(workoutDaysPerWeek),
+        workoutPreferLowImpact: workoutPreferLowImpact,
+        workoutProteinPerKg: Number(workoutProteinPerKg),
+        anchorWeightKg: smoothedWeightInfo?.weightKg,
+        manualCaloriesBackup,
+        manualProteinBackup,
+        manualWaterBackup,
         sourcePriorities: priorities,
       });
       setNotice(
@@ -687,6 +769,146 @@ export default function DashboardClient() {
       await refreshState(authId, false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyimpan pengaturan.");
+    }
+  }
+
+  async function applyWorkoutSettingsPatch(patch: {
+    enabled?: boolean;
+    mode?: WorkoutMode;
+    equipment?: WorkoutEquipment;
+    daysPerWeek?: number;
+    preferLowImpact?: boolean;
+    proteinPerKg?: number;
+  }) {
+    setError(null);
+    const nextEnabled = patch.enabled ?? workoutEnabled;
+    const nextMode = patch.mode ?? workoutMode;
+    const nextEq = patch.equipment ?? workoutEquipment;
+    const nextDays = patch.daysPerWeek ?? workoutDaysPerWeek;
+    const nextLowImp = patch.preferLowImpact ?? workoutPreferLowImpact;
+    const nextProtMult = patch.proteinPerKg ?? workoutProteinPerKg;
+
+    let nextCalBackup = manualCaloriesBackup;
+    let nextProtBackup = manualProteinBackup;
+    let nextWaterBackup = manualWaterBackup;
+    let nextTargetCal = targetCalories;
+    let nextTargetProt = targetProtein;
+    let nextTargetWater = targetWater;
+
+    // Backup hanya diambil saat transisi OFF -> ON (tidak tertimpa saat ganti mode)
+    if (!workoutEnabled && nextEnabled) {
+      nextCalBackup = targetCalories;
+      nextProtBackup = targetProtein;
+      nextWaterBackup = targetWater;
+    }
+
+    if (nextEnabled) {
+      const refWeight = smoothedWeightInfo?.weightKg ?? 65;
+      const mult =
+        nextMode === "endurance"
+          ? Math.min(2.0, Math.max(1.4, nextProtMult))
+          : Math.max(1.6, nextProtMult);
+      nextTargetProt = roundProtein5g(refWeight, mult);
+      nextTargetWater = baselineWaterMl(refWeight, nextWaterBackup);
+    } else if (workoutEnabled && !nextEnabled) {
+      if (typeof nextCalBackup === "number") nextTargetCal = nextCalBackup;
+      if (typeof nextProtBackup === "number") nextTargetProt = nextProtBackup;
+      if (typeof nextWaterBackup === "number") nextTargetWater = nextWaterBackup;
+    }
+
+    setWorkoutEnabled(nextEnabled);
+    setWorkoutMode(nextMode);
+    setWorkoutEquipment(nextEq);
+    setWorkoutDaysPerWeek(nextDays);
+    setWorkoutPreferLowImpact(nextLowImp);
+    setWorkoutProteinPerKg(nextProtMult);
+    setManualCaloriesBackup(nextCalBackup);
+    setManualProteinBackup(nextProtBackup);
+    setManualWaterBackup(nextWaterBackup);
+    setTargetCalories(nextTargetCal);
+    setTargetProtein(nextTargetProt);
+    setTargetWater(nextTargetWater);
+
+    if (demoMode) {
+      setNotice(
+        nextEnabled
+          ? `Program Olahraga (${MODE_META[nextMode].label}) aktif — patokan protein disesuaikan ke ${nextTargetProt} g.`
+          : "Program Olahraga disembunyikan. Target manual dikembalikan.",
+      );
+      return;
+    }
+
+    try {
+      const priorities = [
+        ...sleepOrder.map((p, idx) => ({ metric: "sleep", provider: p, rank: idx + 1 })),
+        ...stepsOrder.map((p, idx) => ({ metric: "steps", provider: p, rank: idx + 1 })),
+        ...weightOrder.map((p, idx) => ({ metric: "weight", provider: p, rank: idx + 1 })),
+      ];
+      const client = getConvexClient();
+      await client.mutation(anyApi.dashboard.updateSettings, {
+        externalAuthId: authId,
+        timezone,
+        dailyReportEnabled: dailyEnabled,
+        dailyReportHour: Number(dailyHour),
+        quietHoursStart: Number(quietStart),
+        quietHoursEnd: Number(quietEnd),
+        targetCalories: Number(nextTargetCal),
+        targetProteinGrams: Number(nextTargetProt),
+        targetWaterMl: Number(nextTargetWater),
+        workoutProgramEnabled: nextEnabled,
+        workoutProgramMode: nextMode,
+        workoutEquipment: nextEq,
+        workoutDaysPerWeek: Number(nextDays),
+        workoutPreferLowImpact: nextLowImp,
+        workoutProteinPerKg: Number(nextProtMult),
+        anchorWeightKg: smoothedWeightInfo?.weightKg,
+        manualCaloriesBackup: nextCalBackup,
+        manualProteinBackup: nextProtBackup,
+        manualWaterBackup: nextWaterBackup,
+        sourcePriorities: priorities,
+      });
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal menyimpan pengaturan program.",
+      );
+    }
+  }
+
+  async function handleSetWorkoutDayState(opts: {
+    localDate: string;
+    readiness?: WorkoutReadiness;
+    completed?: boolean;
+    sessionKey?: string;
+    sessionTitle?: string;
+  }) {
+    setError(null);
+    if (opts.readiness !== undefined) {
+      setLocalReadinessByDate((prev) => ({
+        ...prev,
+        [opts.localDate]: opts.readiness!,
+      }));
+    }
+    if (opts.completed !== undefined) {
+      setLocalCompletedByDate((prev) => ({
+        ...prev,
+        [opts.localDate]: opts.completed,
+      }));
+    }
+    if (demoMode) return;
+    try {
+      const client = getConvexClient();
+      await client.mutation(anyApi.dashboard.setWorkoutDayState, {
+        externalAuthId: authId,
+        localDate: opts.localDate,
+        readiness: opts.readiness,
+        completed: opts.completed,
+        sessionKey: opts.sessionKey,
+        sessionTitle: opts.sessionTitle,
+      });
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal memperbarui status sesi latihan.",
+      );
     }
   }
 
@@ -1029,9 +1251,23 @@ export default function DashboardClient() {
     return null;
   }, [state, activeSummary]);
 
+  const smoothedWeightInfo = useMemo(
+    () =>
+      computeSmoothedWeight(
+        state?.summaries ?? [],
+        state?.latestKnownWeight,
+        state?.settings?.anchorWeightKg,
+      ),
+    [state],
+  );
+
   const healthSuggestion = useMemo(() => {
     const list = state?.summaries ?? [];
-    const latestWeight = [...list].reverse().find((s) => typeof s.weightKg === "number")?.weightKg;
+    const latestWeight =
+      [...list].reverse().find((s) => typeof s.weightKg === "number")
+        ?.weightKg ??
+      state?.latestKnownWeight?.weightKg ??
+      state?.settings?.anchorWeightKg;
     const stepRows = list.filter((s) => typeof s.steps === "number");
     const avgSteps =
       stepRows.length > 0
@@ -1201,6 +1437,31 @@ export default function DashboardClient() {
           </div>
 
           <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+            {tab === "beranda" && (
+              <button
+                type="button"
+                onClick={() =>
+                  applyWorkoutSettingsPatch({ enabled: !workoutEnabled })
+                }
+                aria-pressed={workoutEnabled}
+                className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                  workoutEnabled
+                    ? "border-accent bg-accent-soft text-ink"
+                    : "border-rule bg-paper-2 text-muted hover:text-ink"
+                }`}
+              >
+                <Dumbbell
+                  size={14}
+                  className={workoutEnabled ? "text-accent" : "text-muted"}
+                />
+                <span>
+                  Program:{" "}
+                  <strong className="text-ink">
+                    {workoutEnabled ? MODE_META[workoutMode].shortLabel : "OFF"}
+                  </strong>
+                </span>
+              </button>
+            )}
             {tab === "beranda" && state.summaries.length > 0 && (
               <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 rounded-full border border-rule bg-paper-2 px-2 py-1">
                 <Button
@@ -1277,7 +1538,20 @@ export default function DashboardClient() {
           const fatNow = Math.round(activeSummary?.fatGrams ?? 0);
           const waterNow = Math.round(activeSummary?.waterMl ?? 0);
           const stepsNow = activeSummary?.steps ?? 0;
-          const sleepMin = latestSleepSummary?.sleepMinutes;
+          // Phase 0.3: Pisahkan tidur tanggal aktif vs fallback tanggal sebelumnya
+          const activeDateSleepMin =
+            activeSummary?.sleepMinutes && activeSummary.sleepMinutes > 0
+              ? activeSummary.sleepMinutes
+              : undefined;
+          const isFallbackSleep =
+            !activeDateSleepMin &&
+            Boolean(
+              latestSleepSummary?.sleepMinutes &&
+                latestSleepSummary.localDate !== activeSummary?.localDate,
+            );
+          const sleepMin = activeDateSleepMin;
+          const displayCardSleepMin =
+            activeDateSleepMin ?? latestSleepSummary?.sleepMinutes;
           const light = activeSummary?.lightMinutes ?? 0;
           const moderate = activeSummary?.moderateMinutes ?? 0;
           const vigorous = activeSummary?.vigorousMinutes ?? 0;
@@ -1320,7 +1594,9 @@ export default function DashboardClient() {
             activeSummary?.weightKg ??
             [...state.summaries]
               .reverse()
-              .find((s) => typeof s.weightKg === "number")?.weightKg;
+              .find((s) => typeof s.weightKg === "number")?.weightKg ??
+            state.latestKnownWeight?.weightKg ??
+            state.settings?.anchorWeightKg;
 
           const recent7 = state.summaries.slice(-7);
           const stepValues = recent7.map((s) => s.steps ?? 0);
@@ -1378,12 +1654,18 @@ export default function DashboardClient() {
             },
             {
               tag: "Tidur & Hidrasi",
-              read: sleepMin ? fmtDuration(sleepMin) : "Belum ada",
-              title: sleepMin
+              read: activeDateSleepMin
+                ? fmtDuration(activeDateSleepMin)
+                : isFallbackSleep
+                  ? `Terakhir ${latestSleepSummary?.localDate.slice(5)}`
+                  : "Belum ada",
+              title: activeDateSleepMin
                 ? `Kualitas tidur semalam: ${sleepStatus.label}.`
-                : ghOk
-                  ? "Wearable terhubung — klik Sinkron di tab Perangkat."
-                  : "Hubungkan Google Health, Whoop, atau Garmin di tab Perangkat.",
+                : isFallbackSleep
+                  ? `Tidur hari ini belum sinkron (terakhir ${latestSleepSummary?.localDate}: ${fmtDuration(latestSleepSummary?.sleepMinutes ?? 0)}).`
+                  : ghOk
+                    ? "Wearable terhubung — klik Sinkron di tab Perangkat."
+                    : "Hubungkan Google Health, Whoop, atau Garmin di tab Perangkat.",
               body:
                 remWater > 0
                   ? `Kejar sisa ${fmtID(remWater)} ml air lagi menuju target ${fmtID(waterGoal)} ml.`
@@ -1936,9 +2218,15 @@ export default function DashboardClient() {
 
                   <div className="flex items-end justify-between gap-3 border-t border-rule pt-3">
                     <div>
-                      <span className="block text-[11px] text-muted">Tidur semalam</span>
+                      <span className="block text-[11px] text-muted">
+                        {isFallbackSleep
+                          ? `Terakhir sinkron (${latestSleepSummary?.localDate})`
+                          : "Tidur semalam"}
+                      </span>
                       <div className="bh-figure text-3xl text-ink">
-                        {sleepMin ? fmtDuration(sleepMin) : "Belum ada"}
+                        {displayCardSleepMin
+                          ? fmtDuration(displayCardSleepMin)
+                          : "Belum ada"}
                       </div>
                     </div>
                     <div className="text-right space-y-0.5">
@@ -1947,19 +2235,75 @@ export default function DashboardClient() {
                       </span>
                       <span
                         className={`block text-xs font-semibold ${
-                          sleepStatus.variant === "ok"
-                            ? "text-success"
-                            : sleepStatus.variant === "warn"
-                              ? "text-accent"
-                              : "text-muted"
+                          isFallbackSleep
+                            ? "text-muted"
+                            : sleepStatus.variant === "ok"
+                              ? "text-success"
+                              : sleepStatus.variant === "warn"
+                                ? "text-accent"
+                                : "text-muted"
                         }`}
                       >
-                        {sleepStatus.label}
+                        {isFallbackSleep
+                          ? "Hari ini belum sinkron"
+                          : sleepStatus.label}
                       </span>
                     </div>
                   </div>
                 </Surface>
               </div>
+
+              {/* Row 2.5: Section Program Olahraga & Animasi Workout (hanya tampil saat Toggle ON) */}
+              {workoutEnabled && (
+                <TodayProgramCard
+                  activeDate={
+                    activeSummary?.localDate ??
+                    todaySummary?.localDate ??
+                    new Date().toISOString().slice(0, 10)
+                  }
+                  mode={workoutMode}
+                  equipment={workoutEquipment}
+                  daysPerWeek={workoutDaysPerWeek}
+                  preferLowImpact={workoutPreferLowImpact}
+                  proteinPerKg={workoutProteinPerKg}
+                  smoothedWeight={smoothedWeightInfo}
+                  activeDateSleepMinutes={activeDateSleepMin}
+                  lastSyncedSleepDate={
+                    isFallbackSleep ? latestSleepSummary?.localDate : undefined
+                  }
+                  caloriesNow={kcalNow}
+                  targetCalories={targetCalories}
+                  proteinNow={proteinNow}
+                  targetProtein={targetProtein}
+                  waterNow={waterNow}
+                  summaries={state.summaries}
+                  hasGoogleHealthConnected={ghOk}
+                  localReadinessByDate={localReadinessByDate}
+                  localCompletedByDate={localCompletedByDate}
+                  onChangeMode={(m) => applyWorkoutSettingsPatch({ mode: m })}
+                  onChangeEquipment={(eq) =>
+                    applyWorkoutSettingsPatch({ equipment: eq })
+                  }
+                  onChangeReadiness={(dateStr, readiness) =>
+                    handleSetWorkoutDayState({ localDate: dateStr, readiness })
+                  }
+                  onToggleCompleted={(dateStr, completed, sessionKey, sessionTitle) =>
+                    handleSetWorkoutDayState({
+                      localDate: dateStr,
+                      completed,
+                      sessionKey,
+                      sessionTitle,
+                    })
+                  }
+                  onQuickAddWater={(ml) =>
+                    handleEnqueueCommand("log_water", { ml })
+                  }
+                  onOpenTargetSettings={() => switchTab("target")}
+                  onDisableProgram={() =>
+                    applyWorkoutSettingsPatch({ enabled: false })
+                  }
+                />
+              )}
 
               {/* Row 3: Catatan makanan */}
               <Surface className="space-y-4">
@@ -2639,6 +2983,169 @@ export default function DashboardClient() {
                   </strong>
                 </div>
               </div>
+            </Surface>
+
+            {/* Kartu Pengaturan Modul Program Olahraga (Full-width di tab Target) */}
+            <Surface className="md:col-span-2 space-y-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Dumbbell size={16} className="text-accent" />
+                    <h2 className="text-base font-semibold text-ink">
+                      Modul Program Olahraga (Opsional)
+                    </h2>
+                  </div>
+                  <p className="text-xs text-muted">
+                    Aktifkan jadwal latihan mingguan berbasis literatur ilmiah,
+                    animasi gerakan di Beranda, dan penyesuaian patokan protein
+                    dari berat badan wearable.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-medium text-ink">
+                    {workoutEnabled ? "Aktif" : "Nonaktif"}
+                  </span>
+                  <Switch
+                    checked={workoutEnabled}
+                    onCheckedChange={(checked) =>
+                      applyWorkoutSettingsPatch({ enabled: checked })
+                    }
+                    aria-label="Aktifkan Program Olahraga"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {(["hybrid", "strength", "endurance"] as const).map((m) => {
+                  const selected = workoutMode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() =>
+                        applyWorkoutSettingsPatch({ enabled: true, mode: m })
+                      }
+                      className={`flex flex-col justify-between gap-2 rounded-well border p-4 text-left transition-all ${
+                        selected && workoutEnabled
+                          ? "border-accent bg-accent-soft/50 shadow-2xs"
+                          : "border-rule bg-paper hover:bg-paper-3/60"
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink">
+                            {MODE_META[m].label}
+                          </span>
+                          {selected && workoutEnabled && (
+                            <Check size={14} className="text-accent" />
+                          )}
+                        </div>
+                        <Badge variant="outline" className="text-[10px]">
+                          {MODE_META[m].effectBadge}
+                        </Badge>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted">
+                        {MODE_META[m].tagline}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {workoutEnabled && (
+                <div className="grid gap-4 border-t border-rule pt-4 md:grid-cols-3">
+                  <div className="rounded-well border border-rule bg-paper p-3.5 space-y-2">
+                    <span className="block text-xs font-medium text-ink">
+                      Ketersediaan Alat
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(["gym", "dumbbell", "home"] as const).map((eq) => (
+                        <button
+                          key={eq}
+                          type="button"
+                          onClick={() =>
+                            applyWorkoutSettingsPatch({ equipment: eq })
+                          }
+                          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            workoutEquipment === eq
+                              ? "border-accent bg-accent text-accent-ink"
+                              : "border-rule bg-paper-2 text-muted hover:text-ink"
+                          }`}
+                        >
+                          {EQUIPMENT_META[eq].label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-well border border-rule bg-paper p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <Label htmlFor="range-w-days" className="font-medium text-ink">
+                        Frekuensi latihan
+                      </Label>
+                      <span className="font-mono font-semibold text-accent bh-num">
+                        {workoutDaysPerWeek} hari / minggu
+                      </span>
+                    </div>
+                    <Slider
+                      id="range-w-days"
+                      min={3}
+                      max={5}
+                      step={1}
+                      value={[workoutDaysPerWeek]}
+                      onValueChange={([v]) =>
+                        applyWorkoutSettingsPatch({ daysPerWeek: v })
+                      }
+                    />
+                    {workoutMode === "hybrid" && (
+                      <label className="flex items-center gap-2 pt-1 text-xs text-ink-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={workoutPreferLowImpact}
+                          onChange={(e) =>
+                            applyWorkoutSettingsPatch({
+                              preferLowImpact: e.target.checked,
+                            })
+                          }
+                          className="accent-[var(--color-accent)]"
+                        />
+                        <span>
+                          Utamakan kardio low-impact (sepeda / jalan incline)
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="rounded-well border border-rule bg-paper p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <Label htmlFor="range-prot-mult" className="font-medium text-ink">
+                        Acuan protein (1,6–2,2 g/kg)
+                      </Label>
+                      <span className="font-mono font-semibold text-accent bh-num">
+                        {workoutProteinPerKg.toFixed(1)} g/kg
+                      </span>
+                    </div>
+                    <Slider
+                      id="range-prot-mult"
+                      min={1.6}
+                      max={2.2}
+                      step={0.1}
+                      value={[workoutProteinPerKg]}
+                      onValueChange={([v]) =>
+                        applyWorkoutSettingsPatch({
+                          proteinPerKg: Number(v.toFixed(1)),
+                        })
+                      }
+                    />
+                    <p className="text-[11px] text-muted">
+                      {smoothedWeightInfo
+                        ? `Patokan ${smoothedWeightInfo.weightKg.toFixed(1)} kg (${smoothedWeightInfo.sourceLabel}) → ${roundProtein5g(smoothedWeightInfo.weightKg, workoutProteinPerKg)} g protein/hari. Saat modul dimatikan, target manual lama (${manualProteinBackup ?? 90} g) otomatis kembali.`
+                        : "Belum ada data berat badan dari wearable — menggunakan estimasi 65 kg sampai perangkat tersinkron."}
+                    </p>
+                  </div>
+                </div>
+              )}
             </Surface>
           </div>
         )}

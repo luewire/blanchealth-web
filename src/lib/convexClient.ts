@@ -26,6 +26,10 @@ export interface SourcePriority {
   rank: number;
 }
 
+export type WorkoutMode = "hybrid" | "strength" | "endurance";
+export type WorkoutEquipment = "gym" | "dumbbell" | "home";
+export type WorkoutReadiness = "full" | "light" | "recovery";
+
 export interface DailySummary {
   localDate: string;
   caloriesKcal: number;
@@ -45,6 +49,11 @@ export interface DailySummary {
   activeZoneMinutes?: number;
   activityCaloriesKcal?: number;
   exercisesSummary?: string;
+  workoutSessionKey?: string;
+  workoutSessionTitle?: string;
+  workoutReadinessChoice?: string;
+  workoutAdherenceStatus?: string;
+  workoutCompletedSource?: string;
 }
 
 export interface DashboardState {
@@ -65,7 +74,22 @@ export interface DashboardState {
     targetCalories?: number;
     targetProteinGrams?: number;
     targetWaterMl?: number;
+    workoutProgramEnabled?: boolean;
+    workoutProgramMode?: WorkoutMode;
+    workoutEquipment?: WorkoutEquipment;
+    workoutDaysPerWeek?: number;
+    workoutPreferLowImpact?: boolean;
+    workoutProteinPerKg?: number;
+    anchorWeightKg?: number;
+    manualCaloriesBackup?: number;
+    manualProteinBackup?: number;
+    manualWaterBackup?: number;
     sourcePriorities: SourcePriority[];
+  } | null;
+  latestKnownWeight?: {
+    weightKg: number;
+    localDate: string;
+    source?: string;
   } | null;
   identities: Array<{
     _id: string;

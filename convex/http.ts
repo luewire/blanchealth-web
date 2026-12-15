@@ -271,6 +271,82 @@ http.route({
         typeof body.exercisesSummary === "string"
           ? body.exercisesSummary
           : undefined,
+      workoutSessionKey:
+        typeof body.workoutSessionKey === "string"
+          ? body.workoutSessionKey
+          : undefined,
+      workoutSessionTitle:
+        typeof body.workoutSessionTitle === "string"
+          ? body.workoutSessionTitle
+          : undefined,
+      workoutReadinessChoice:
+        typeof body.workoutReadinessChoice === "string"
+          ? body.workoutReadinessChoice
+          : undefined,
+      workoutAdherenceStatus:
+        typeof body.workoutAdherenceStatus === "string"
+          ? body.workoutAdherenceStatus
+          : undefined,
+      workoutCompletedSource:
+        typeof body.workoutCompletedSource === "string"
+          ? body.workoutCompletedSource
+          : undefined,
+    });
+    return json(res);
+  }),
+});
+
+http.route({
+  path: "/worker/settings/workout",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const auth = await authenticateWorker(ctx, request);
+    if (!auth.ok) return json({ error: auth.error }, auth.status);
+    const body = await request.json();
+    const mode =
+      body.workoutProgramMode === "strength" ||
+      body.workoutProgramMode === "endurance"
+        ? body.workoutProgramMode
+        : "hybrid";
+    const eq =
+      body.workoutEquipment === "dumbbell" || body.workoutEquipment === "home"
+        ? body.workoutEquipment
+        : "gym";
+    const res = await ctx.runMutation(internal.worker.pushWorkoutSettings, {
+      localUserId: Number(body.localUserId),
+      workoutProgramEnabled: Boolean(body.workoutProgramEnabled),
+      workoutProgramMode: mode,
+      workoutEquipment: eq,
+      workoutDaysPerWeek: Number(body.workoutDaysPerWeek ?? 4),
+      workoutPreferLowImpact: Boolean(body.workoutPreferLowImpact),
+      workoutProteinPerKg: Number(body.workoutProteinPerKg ?? 1.6),
+      anchorWeightKg:
+        typeof body.anchorWeightKg === "number"
+          ? body.anchorWeightKg
+          : undefined,
+      manualCaloriesBackup:
+        typeof body.manualCaloriesBackup === "number"
+          ? body.manualCaloriesBackup
+          : undefined,
+      manualProteinBackup:
+        typeof body.manualProteinBackup === "number"
+          ? body.manualProteinBackup
+          : undefined,
+      manualWaterBackup:
+        typeof body.manualWaterBackup === "number"
+          ? body.manualWaterBackup
+          : undefined,
+      targetCalories:
+        typeof body.targetCalories === "number"
+          ? body.targetCalories
+          : undefined,
+      targetProteinGrams:
+        typeof body.targetProteinGrams === "number"
+          ? body.targetProteinGrams
+          : undefined,
+      targetWaterMl:
+        typeof body.targetWaterMl === "number" ? body.targetWaterMl : undefined,
+      updatedAt: Number(body.updatedAt ?? Date.now()),
     });
     return json(res);
   }),

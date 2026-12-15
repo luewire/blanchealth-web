@@ -347,6 +347,11 @@ export const pushDailySummary = internalMutation({
     activeZoneMinutes: v.optional(v.number()),
     activityCaloriesKcal: v.optional(v.number()),
     exercisesSummary: v.optional(v.string()),
+    workoutSessionKey: v.optional(v.string()),
+    workoutSessionTitle: v.optional(v.string()),
+    workoutReadinessChoice: v.optional(v.string()),
+    workoutAdherenceStatus: v.optional(v.string()),
+    workoutCompletedSource: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await ctx.db
@@ -362,9 +367,23 @@ export const pushDailySummary = internalMutation({
       )
       .unique();
 
+    // Jangan timpa AZM hasil impor CSV non-nol dengan 0 dari telepon idle
+    const keepExistingAzm =
+      (args.activeZoneMinutes === undefined || args.activeZoneMinutes === 0) &&
+      !args.exercisesSummary &&
+      typeof existing?.activeZoneMinutes === "number" &&
+      existing.activeZoneMinutes > 0;
+
     const doc = {
       userId: user._id,
       ...args,
+      ...(keepExistingAzm
+        ? {
+            activeZoneMinutes: existing!.activeZoneMinutes,
+            activityCaloriesKcal:
+              args.activityCaloriesKcal ?? existing!.activityCaloriesKcal,
+          }
+        : {}),
       computedAt: Date.now(),
     };
     if (existing) {
@@ -395,6 +414,92 @@ export const replenishPkcePool = internalMutation({
       added++;
     }
     return { available: unused.length + added, added };
+  },
+});
+
+export const pushWorkoutSettings = internalMutation({
+  args: {
+    localUserId: v.number(),
+    workoutProgramEnabled: v.boolean(),
+    workoutProgramMode: v.union(
+      v.literal("hybrid"),
+      v.literal("strength"),
+      v.literal("endurance"),
+    ),
+    workoutEquipment: v.union(
+      v.literal("gym"),
+      v.literal("dumbbell"),
+      v.literal("home"),
+    ),
+    workoutDaysPerWeek: v.number(),
+    workoutPreferLowImpact: v.boolean(),
+    workoutProteinPerKg: v.number(),
+    anchorWeightKg: v.optional(v.number()),
+    manualCaloriesBackup: v.optional(v.number()),
+    manualProteinBackup: v.optional(v.number()),
+    manualWaterBackup: v.optional(v.number()),
+    targetCalories: v.optional(v.number()),
+    targetProteinGrams: v.optional(v.number()),
+    targetWaterMl: v.optional(v.number()),
+    updatedAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_local_user", (q) => q.eq("localUserId", args.localUserId))
+      .unique();
+    if (!user) return { ok: false, reason: "user_not_mapped" };
+
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+
+    const patch = {
+      workoutProgramEnabled: args.workoutProgramEnabled,
+      workoutProgramMode: args.workoutProgramMode,
+      workoutEquipment: args.workoutEquipment,
+      workoutDaysPerWeek: args.workoutDaysPerWeek,
+      workoutPreferLowImpact: args.workoutPreferLowImpact,
+      workoutProteinPerKg: args.workoutProteinPerKg,
+      ...(args.anchorWeightKg !== undefined
+        ? { anchorWeightKg: args.anchorWeightKg }
+        : {}),
+      ...(args.manualCaloriesBackup !== undefined
+        ? { manualCaloriesBackup: args.manualCaloriesBackup }
+        : {}),
+      ...(args.manualProteinBackup !== undefined
+        ? { manualProteinBackup: args.manualProteinBackup }
+        : {}),
+      ...(args.manualWaterBackup !== undefined
+        ? { manualWaterBackup: args.manualWaterBackup }
+        : {}),
+      ...(args.targetCalories !== undefined
+        ? { targetCalories: args.targetCalories }
+        : {}),
+      ...(args.targetProteinGrams !== undefined
+        ? { targetProteinGrams: args.targetProteinGrams }
+        : {}),
+      ...(args.targetWaterMl !== undefined
+        ? { targetWaterMl: args.targetWaterMl }
+        : {}),
+      updatedAt: args.updatedAt,
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, patch);
+    } else {
+      await ctx.db.insert("settings", {
+        userId: user._id,
+        localUserId: args.localUserId,
+        timezone: user.timezone || "Asia/Jakarta",
+        dailyReportEnabled: true,
+        dailyReportHour: 21,
+        sourcePriorities: [],
+        ...patch,
+      });
+    }
+    return { ok: true };
   },
 });
 
