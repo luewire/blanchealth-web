@@ -1575,9 +1575,9 @@ export default function DashboardClient() {
         </div>
 
         {demoMode && (
-          <Alert variant="warn" role="status" className="items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Badge variant="warn">DATA CONTOH</Badge>
+          <Alert variant="warn" role="status" className="flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Badge variant="warn" className="shrink-0">DATA CONTOH</Badge>
               <span className="text-xs sm:text-sm">
                 Kamu sedang melihat data contoh. Perubahan hanya disimulasikan di browser.
               </span>
@@ -1952,7 +1952,7 @@ export default function DashboardClient() {
                       <span className="text-xs font-medium text-muted">Langkah</span>
                       <span
                         title="Menit gerak aktif: olahraga sedang (1×) + olahraga berat (2×)"
-                        className="inline-flex items-center gap-1 text-xs font-mono text-muted bh-num"
+                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-mono text-muted bh-num"
                       >
                         {azm} mnt aktif
                         <Info size={12} aria-hidden="true" />
