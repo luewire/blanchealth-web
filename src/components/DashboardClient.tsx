@@ -527,8 +527,28 @@ export default function DashboardClient() {
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [quickWeight, setQuickWeight] = useState("");
+  const [weightError, setWeightError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [importingProvider, setImportingProvider] = useState<string | null>(null);
+  const [dismissedProgramBanner, setDismissedProgramBanner] = useState(false);
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    onUndo?: () => void;
+  } | null>(null);
+
+  const showToast = useCallback((message: string, onUndo?: () => void) => {
+    const id = Date.now();
+    setToast({ id, message, onUndo });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => {
+      setToast((curr) => (curr?.id === toast.id ? null : curr));
+    }, 5500);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) as "light" | "dark" | null;
@@ -885,6 +905,7 @@ export default function DashboardClient() {
     sessionTitle?: string;
   }) {
     setError(null);
+    const prevStatus = localStatusByDate[opts.localDate];
     if (opts.readiness !== undefined) {
       setLocalReadinessByDate((prev) => ({
         ...prev,
@@ -896,6 +917,27 @@ export default function DashboardClient() {
         ...prev,
         [opts.localDate]: opts.status,
       }));
+      if (opts.status === "completed") {
+        showToast("Tersimpan: Sesi latihan selesai", () => {
+          void handleSetWorkoutDayState({
+            localDate: opts.localDate,
+            status: prevStatus ?? "planned",
+            sessionKey: opts.sessionKey,
+            sessionTitle: opts.sessionTitle,
+          });
+        });
+      } else if (opts.status === "skipped") {
+        showToast("Sesi latihan dilewati", () => {
+          void handleSetWorkoutDayState({
+            localDate: opts.localDate,
+            status: prevStatus ?? "planned",
+            sessionKey: opts.sessionKey,
+            sessionTitle: opts.sessionTitle,
+          });
+        });
+      } else if (opts.status === "planned") {
+        showToast("Status sesi dikembalikan ke rencana");
+      }
     }
     if (demoMode) return;
     try {
@@ -1171,18 +1213,42 @@ export default function DashboardClient() {
       return prev;
     };
 
+    const previousState = isQuickLog ? state : null;
     if (demoMode) {
       if (isQuickLog) {
         setState(applyOptimisticQuickLog);
+        if (type === "log_water" && typeof payload.ml === "number") {
+          showToast(`Tersimpan: +${fmtID(payload.ml)} ml air`, () => {
+            setState(previousState);
+          });
+        } else if (type === "log_weight" && typeof payload.kg === "number") {
+          showToast(
+            `Tersimpan: Berat ${payload.kg.toFixed(1).replace(".", ",")} kg`,
+            () => {
+              setState(previousState);
+            },
+          );
+        }
         return;
       }
-      setNotice(`Aksi ${type} disimulasikan pada mode demo.`);
+      setNotice(`Aksi ${type} disimulasikan pada mode contoh.`);
       return;
     }
 
-    const previousState = isQuickLog ? state : null;
     if (isQuickLog) {
       setState(applyOptimisticQuickLog);
+      if (type === "log_water" && typeof payload.ml === "number") {
+        showToast(`Tersimpan: +${fmtID(payload.ml)} ml air`, () => {
+          setState(previousState);
+        });
+      } else if (type === "log_weight" && typeof payload.kg === "number") {
+        showToast(
+          `Tersimpan: Berat ${payload.kg.toFixed(1).replace(".", ",")} kg`,
+          () => {
+            setState(previousState);
+          },
+        );
+      }
     }
 
     try {
@@ -1508,15 +1574,67 @@ export default function DashboardClient() {
           </div>
         </div>
 
+        {demoMode && (
+          <Alert variant="warn" role="status" className="items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Badge variant="warn">DATA CONTOH</Badge>
+              <span className="text-xs sm:text-sm">
+                Kamu sedang melihat data contoh. Perubahan hanya disimulasikan di browser.
+              </span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-9 shrink-0"
+              onClick={() => {
+                window.sessionStorage.removeItem("blanchealth_demo");
+                setDemoMode(false);
+                setState(null);
+              }}
+            >
+              Keluar Demo
+            </Button>
+          </Alert>
+        )}
+
         {notice && (
-          <Alert variant="ok" role="status">
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-accent" />
-            <span>{notice}</span>
+          <Alert variant="ok" role="status" className="items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={16} className="shrink-0 text-accent" />
+              <span>{notice}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup pemberitahuan"
+              onClick={() => setNotice(null)}
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink"
+            >
+              <X size={14} />
+            </button>
           </Alert>
         )}
         {error && (
-          <Alert variant="danger" role="alert">
+          <Alert variant="danger" role="alert" className="items-center justify-between gap-2">
             <span>{error}</span>
+            <div className="flex items-center gap-2">
+              {!demoMode && authId && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void refreshState(authId, false)}
+                >
+                  Muat ulang
+                </Button>
+              )}
+              <button
+                type="button"
+                aria-label="Tutup pesan galat"
+                onClick={() => setError(null)}
+                className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink"
+              >
+                <X size={14} />
+              </button>
+            </div>
           </Alert>
         )}
 
@@ -1965,6 +2083,21 @@ export default function DashboardClient() {
           if (tab === "latihan") {
             return (
               <div className="space-y-5">
+                {workoutEnabled && !dismissedProgramBanner && (
+                  <div className="flex items-center justify-between gap-3 rounded-well border border-accent/30 bg-accent-soft/40 px-4 py-2.5 text-xs text-ink">
+                    <span>
+                      Program <strong>{MODE_META[workoutMode].shortLabel}</strong> ({EQUIPMENT_META[workoutEquipment].shortLabel}) aktif.
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Tutup info program aktif"
+                      onClick={() => setDismissedProgramBanner(true)}
+                      className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
                 {workoutEnabled ? (
                   <TodayProgramCard
                     activeDate={activeDateStr}
@@ -2212,11 +2345,13 @@ export default function DashboardClient() {
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        const kg = Number(quickWeight.replace(",", "."));
-                        if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
-                          setError("Masukkan berat badan valid (20–350 kg).");
+                        const normalized = quickWeight.trim().replace(",", ".");
+                        const kg = Number(normalized);
+                        if (!normalized || !Number.isFinite(kg) || kg < 20 || kg > 350) {
+                          setWeightError("Masukkan angka antara 20–350 kg (contoh: 68,5).");
                           return;
                         }
+                        setWeightError(null);
                         setQuickWeight("");
                         void handleEnqueueCommand("log_weight", { kg });
                       }}
@@ -2230,8 +2365,13 @@ export default function DashboardClient() {
                           id="quick-weight-input"
                           type="text"
                           inputMode="decimal"
+                          aria-invalid={Boolean(weightError)}
+                          aria-describedby={weightError ? "quick-weight-error" : undefined}
                           value={quickWeight}
-                          onChange={(e) => setQuickWeight(e.target.value)}
+                          onChange={(e) => {
+                            setQuickWeight(e.target.value);
+                            if (weightError) setWeightError(null);
+                          }}
                           placeholder="Mis. 68,5"
                           className="h-11 w-32 text-sm"
                         />
@@ -2244,6 +2384,11 @@ export default function DashboardClient() {
                           Simpan
                         </Button>
                       </div>
+                      {weightError && (
+                        <p id="quick-weight-error" role="alert" className="text-xs text-error">
+                          {weightError}
+                        </p>
+                      )}
                     </form>
                   </div>
                 </Surface>
@@ -3510,6 +3655,38 @@ export default function DashboardClient() {
           </div>
         </DialogContent>
       </Dialog>
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 bottom-24 z-50 flex max-w-sm items-center gap-3 rounded-card border border-rule-strong bg-paper-2 px-4 py-3 text-sm text-ink shadow-pop md:bottom-6"
+        >
+          <CheckCircle2 size={16} className="shrink-0 text-accent" />
+          <span className="flex-1">{toast.message}</span>
+          {toast.onUndo && (
+            <button
+              type="button"
+              onClick={() => {
+                const undoFn = toast.onUndo;
+                setToast(null);
+                undoFn?.();
+              }}
+              className="min-h-9 shrink-0 rounded-well px-2.5 text-xs font-semibold text-accent hover:bg-paper-3"
+            >
+              Urungkan
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Tutup notifikasi"
+            onClick={() => setToast(null)}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       </div>
     </div>
   );
