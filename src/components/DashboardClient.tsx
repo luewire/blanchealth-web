@@ -1518,6 +1518,31 @@ export default function DashboardClient() {
           </div>
 
           <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+            {tab === "beranda" && (
+              <button
+                type="button"
+                onClick={() =>
+                  applyWorkoutSettingsPatch({ enabled: !workoutEnabled })
+                }
+                aria-pressed={workoutEnabled}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                  workoutEnabled
+                    ? "border-accent bg-accent-soft text-ink"
+                    : "border-rule bg-paper-2 text-muted hover:text-ink"
+                }`}
+              >
+                <Dumbbell
+                  size={14}
+                  className={workoutEnabled ? "text-accent" : "text-muted"}
+                />
+                <span>
+                  Program:{" "}
+                  <strong className="text-ink">
+                    {workoutEnabled ? MODE_META[workoutMode].shortLabel : "OFF"}
+                  </strong>
+                </span>
+              </button>
+            )}
             {(tab === "beranda" || tab === "latihan" || tab === "nutrisi") && state.summaries.length > 0 && (
               <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-full border border-rule bg-paper-2 px-1.5 py-1">
                 <Button
@@ -1849,233 +1874,548 @@ export default function DashboardClient() {
           if (tab === "beranda") {
             return (
               <div className="space-y-5">
-                {/* 1. Ringkasan Hari Ini + 1 Aksi Utama */}
-                <Surface className="flex flex-col gap-4 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-accent">
-                        Langkah berikutnya
-                      </span>
-                      <span className="text-xs text-muted">
-                        · {metGoalsCount} dari 4 target terpenuhi
-                      </span>
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-semibold text-ink">
-                      {dailyVerdict}
-                    </h2>
-                    <p className="text-sm text-ink-2">
-                      {primaryNextAction.hint}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      variant="default"
-                      size="md"
-                      className="min-h-11 px-5"
-                      onClick={primaryNextAction.onClick}
-                    >
-                      {primaryNextAction.label}
-                      <ArrowRight size={16} />
-                    </Button>
-                  </div>
-                </Surface>
-
-                {/* 2. Ringkasan 4 Metrik (2x2 di mobile, 4 kolom di desktop) */}
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Kalori</span>
-                      <span className="text-xs font-mono text-accent bh-num">
-                        {kcalPct}%
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="bh-figure text-xl sm:text-2xl text-ink">
-                        <NumberFlow value={kcalNow} locales="id-ID" />
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          / {fmtID(targetCalories)} kkal
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label="Progres kalori hari ini"
-                        aria-valuenow={kcalNow}
-                        aria-valuemin={0}
-                        aria-valuemax={targetCalories}
-                        className="h-2 w-full overflow-hidden rounded-full bg-track"
-                      >
-                        <div
-                          className="h-full rounded-full bg-accent transition-[width] duration-300"
-                          style={{ width: `${Math.min(100, Math.max(kcalNow > 0 ? 4 : 0, kcalPct))}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-muted bh-num">
-                        {remKcal > 0 ? `Sisa ${fmtID(remKcal)} kkal` : "Target tercapai"}
-                      </p>
-                    </div>
-                  </Surface>
-
-                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Protein</span>
-                      <span className="text-xs font-mono text-accent bh-num">
-                        {proteinPct}%
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="bh-figure text-xl sm:text-2xl text-ink">
-                        {proteinNow}
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          / {targetProtein} g
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label="Progres protein hari ini"
-                        aria-valuenow={proteinNow}
-                        aria-valuemin={0}
-                        aria-valuemax={targetProtein}
-                        className="h-2 w-full overflow-hidden rounded-full bg-track"
-                      >
-                        <div
-                          className="h-full rounded-full bg-protein transition-[width] duration-300"
-                          style={{ width: `${Math.min(100, Math.max(proteinNow > 0 ? 4 : 0, proteinPct))}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-muted bh-num">
-                        {remProtein > 0 ? `Kurang ${remProtein} g lagi` : "Target tercapai"}
-                      </p>
-                    </div>
-                  </Surface>
-
-                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Langkah</span>
-                      <span
-                        title="Menit gerak aktif: olahraga sedang (1×) + olahraga berat (2×)"
-                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-mono text-muted bh-num"
-                      >
-                        {azm} mnt aktif
-                        <Info size={12} aria-hidden="true" />
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="bh-figure text-xl sm:text-2xl text-ink">
-                        {stepsNow >= 1000
-                          ? `${(stepsNow / 1000).toFixed(1)}`
-                          : stepsNow}
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          {stepsNow >= 1000 ? "rb" : "lkh"} / 8 rb
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label="Progres langkah harian"
-                        aria-valuenow={stepsNow}
-                        aria-valuemin={0}
-                        aria-valuemax={8000}
-                        className="h-2 w-full overflow-hidden rounded-full bg-track"
-                      >
-                        <div
-                          className="h-full rounded-full bg-water transition-[width] duration-300"
-                          style={{ width: `${Math.min(100, Math.max(stepsNow > 0 ? 4 : 0, stepsPct))}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-muted bh-num">
-                        {displayCardSleepMin
-                          ? `Tidur ${fmtDuration(displayCardSleepMin)}`
-                          : "Belum ada data tidur"}
-                      </p>
-                    </div>
-                  </Surface>
-
-                  <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted">Hidrasi</span>
-                      <span className="text-xs font-mono text-water bh-num">
-                        {waterPct}%
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="bh-figure text-xl sm:text-2xl text-ink">
-                        {fmtID(waterNow)}
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          / {fmtID(waterGoal)} ml
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label="Progres hidrasi hari ini"
-                        aria-valuenow={waterNow}
-                        aria-valuemin={0}
-                        aria-valuemax={waterGoal}
-                        className="h-2 w-full overflow-hidden rounded-full bg-track"
-                      >
-                        <div
-                          className="h-full rounded-full bg-water transition-[width] duration-300"
-                          style={{ width: `${Math.min(100, Math.max(waterNow > 0 ? 4 : 0, waterPct))}%` }}
-                        />
-                      </div>
+                {/* Row 1: 2x2 Metric Grid (5 cols) + Wide 7-Day Trend Card (7 cols) */}
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
+                    <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
                       <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleEnqueueCommand("log_water", { ml: 250 })}
-                          className="inline-flex min-h-8 items-center rounded-full border border-rule bg-paper px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+                        <span className="text-xs font-medium text-muted">Kalori Hari Ini</span>
+                        <span className="text-xs font-mono text-accent bh-num">
+                          {kcalPct}%
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                          <NumberFlow value={kcalNow} locales="id-ID" />
+                          <span className="ml-1 text-xs font-normal text-muted">
+                            / {fmtID(targetCalories)} kkal
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Progres kalori hari ini"
+                          aria-valuenow={kcalNow}
+                          aria-valuemin={0}
+                          aria-valuemax={targetCalories}
+                          className="h-2 w-full overflow-hidden rounded-full bg-track"
                         >
-                          +250 ml
-                        </button>
+                          <div
+                            className="h-full rounded-full bg-accent transition-[width] duration-300"
+                            style={{ width: `${Math.min(100, Math.max(kcalNow > 0 ? 4 : 0, kcalPct))}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted bh-num">
+                          {remKcal > 0 ? `Sisa ${fmtID(remKcal)} kkal` : "Target tercapai"}
+                        </p>
+                      </div>
+                    </Surface>
+
+                    <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-muted">Protein</span>
+                        <span className="text-xs font-mono text-accent bh-num">
+                          {proteinPct}%
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                          {proteinNow}
+                          <span className="ml-1 text-xs font-normal text-muted">
+                            / {targetProtein} g
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Progres protein hari ini"
+                          aria-valuenow={proteinNow}
+                          aria-valuemin={0}
+                          aria-valuemax={targetProtein}
+                          className="h-2 w-full overflow-hidden rounded-full bg-track"
+                        >
+                          <div
+                            className="h-full rounded-full bg-protein transition-[width] duration-300"
+                            style={{ width: `${Math.min(100, Math.max(proteinNow > 0 ? 4 : 0, proteinPct))}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted bh-num">
+                          {remProtein > 0 ? `Kurang ${remProtein} g lagi` : "Target tercapai"}
+                        </p>
+                      </div>
+                    </Surface>
+
+                    <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-muted">Langkah Harian</span>
+                        <span
+                          title="Menit gerak aktif: olahraga sedang (1×) + olahraga berat (2×)"
+                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-mono text-muted bh-num"
+                        >
+                          {azm} mnt aktif
+                          <Info size={12} aria-hidden="true" />
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                          {stepsNow >= 1000
+                            ? `${(stepsNow / 1000).toFixed(1)}`
+                            : stepsNow}
+                          <span className="ml-1 text-xs font-normal text-muted">
+                            {stepsNow >= 1000 ? "rb" : "lkh"}
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Progres langkah harian"
+                          aria-valuenow={stepsNow}
+                          aria-valuemin={0}
+                          aria-valuemax={8000}
+                          className="h-2 w-full overflow-hidden rounded-full bg-track"
+                        >
+                          <div
+                            className="h-full rounded-full bg-water transition-[width] duration-300"
+                            style={{ width: `${Math.min(100, Math.max(stepsNow > 0 ? 4 : 0, stepsPct))}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted bh-num">
+                          Target 8 rb langkah
+                        </p>
+                      </div>
+                    </Surface>
+
+                    <Surface className="flex flex-col justify-between gap-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-muted">Hidrasi</span>
+                        <span className="text-xs font-mono text-water bh-num">
+                          {waterPct}%
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="bh-figure text-2xl sm:text-3xl text-ink">
+                          {fmtID(waterNow)}
+                          <span className="ml-1 text-xs font-normal text-muted">
+                            / {fmtID(waterGoal)} ml
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Progres hidrasi hari ini"
+                          aria-valuenow={waterNow}
+                          aria-valuemin={0}
+                          aria-valuemax={waterGoal}
+                          className="h-2 w-full overflow-hidden rounded-full bg-track"
+                        >
+                          <div
+                            className="h-full rounded-full bg-water transition-[width] duration-300"
+                            style={{ width: `${Math.min(100, Math.max(waterNow > 0 ? 4 : 0, waterPct))}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted bh-num">
+                          {remWater > 0 ? `Sisa ${fmtID(remWater)} ml` : "Target tercapai"}
+                        </p>
+                      </div>
+                    </Surface>
+                  </div>
+
+                  <Surface className="lg:col-span-7 flex flex-col justify-between gap-4 p-5 sm:p-6">
+                    <header className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <h2 className="text-sm font-medium text-muted">
+                          Asupan &amp; Tren 7 Hari
+                        </h2>
+                        <div className="flex flex-wrap items-baseline gap-2.5">
+                          <span className="bh-figure text-3xl text-ink">
+                            {fmtID(kcalNow)}
+                            <span className="ml-1 text-sm font-normal text-muted">kkal</span>
+                          </span>
+                          <span className="text-xs font-medium text-accent bh-num">
+                            Target {fmtID(targetCalories)} kkal
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted">
+                          {remKcal > 0
+                            ? `Tersisa ${fmtID(remKcal)} kkal menuju target harian (${activeSummary?.localDate ?? "hari ini"}).`
+                            : `Target harian tercapai pada ${activeSummary?.localDate ?? "hari ini"}.`}
+                        </p>
+                      </div>
+                    </header>
+
+                    <CalorieBarChart
+                      days={barDays}
+                      target={targetCalories}
+                      selectedDate={activeSummary?.localDate ?? activeDateStr}
+                      onSelectDate={(d) => {
+                        if (d && d !== "Hari ini") {
+                          setSelectedDate(d);
+                        }
+                      }}
+                    />
+
+                    <div className="flex flex-col gap-4 border-t border-rule pt-4 sm:flex-row sm:items-end sm:justify-between">
+                      <div className="space-y-1.5">
+                        <span className="block text-xs font-medium text-muted">Tambah air minum</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="min-h-11"
+                            onClick={() => handleEnqueueCommand("log_water", { ml: 250 })}
+                          >
+                            +250 ml Air
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="min-h-11"
+                            onClick={() => handleEnqueueCommand("log_water", { ml: 500 })}
+                          >
+                            +500 ml Air
+                          </Button>
+                        </div>
+                      </div>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const normalized = quickWeight.trim().replace(",", ".");
+                          const kg = Number(normalized);
+                          if (!normalized || !Number.isFinite(kg) || kg < 20 || kg > 350) {
+                            setWeightError("Masukkan angka antara 20–350 kg (contoh: 68,5).");
+                            return;
+                          }
+                          setWeightError(null);
+                          setQuickWeight("");
+                          void handleEnqueueCommand("log_weight", { kg });
+                        }}
+                        className="space-y-1.5"
+                      >
+                        <label htmlFor="beranda-weight-input" className="block text-xs font-medium text-muted">
+                          Catat berat badan (kg)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="beranda-weight-input"
+                            type="text"
+                            inputMode="decimal"
+                            aria-invalid={Boolean(weightError)}
+                            aria-describedby={weightError ? "beranda-weight-error" : undefined}
+                            value={quickWeight}
+                            onChange={(e) => {
+                              setQuickWeight(e.target.value);
+                              if (weightError) setWeightError(null);
+                            }}
+                            placeholder="Mis. 68,5"
+                            className="h-11 w-32 text-sm"
+                          />
+                          <Button
+                            type="submit"
+                            variant="default"
+                            size="sm"
+                            className="min-h-11 px-4"
+                          >
+                            Simpan
+                          </Button>
+                        </div>
+                        {weightError && (
+                          <p id="beranda-weight-error" role="alert" className="text-xs text-error">
+                            {weightError}
+                          </p>
+                        )}
+                      </form>
+                    </div>
+                  </Surface>
+                </div>
+
+                {/* Row 2: 3-col Insight Card + Kalori & Makro Card + Tidur & Berat Card */}
+                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-12">
+                  <Surface className="lg:col-span-4 flex flex-col justify-between gap-4 p-5 sm:p-6">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-accent">
+                          {mainInsight.tag}
+                        </span>
+                        <span className="text-xs font-mono text-muted bh-num">
+                          {mainInsight.read}
+                        </span>
+                      </div>
+                      <h2 className="text-base font-semibold leading-snug text-ink">
+                        {mainInsight.title}
+                      </h2>
+                      <p className="text-xs leading-relaxed text-ink-2">
+                        {mainInsight.body}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-rule pt-3">
+                      <span className="text-xs text-muted">
+                        Ringan {light}m · Sedang {moderate}m · Berat {vigorous}m
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllInsightsDialog(true)}
+                        className="min-h-11 text-xs font-medium text-accent underline hover:text-ink px-1"
+                      >
+                        Lihat semua
+                      </button>
+                    </div>
+                  </Surface>
+
+                  <Surface className="lg:col-span-4 flex flex-col justify-between gap-5 p-5 sm:p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent">
+                          <Activity size={15} strokeWidth={1.75} />
+                        </span>
+                        <div>
+                          <h2 className="text-sm font-semibold text-ink">Kalori &amp; Makro</h2>
+                          <p className="text-xs text-muted">Keseimbangan asupan harian</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="block font-mono text-xs font-semibold text-ink bh-num">
+                          {fmtID(targetCalories)} kkal
+                        </span>
+                        <span className="block text-xs text-muted">Target harian</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="bh-figure text-3xl text-ink">
+                          <NumberFlow value={kcalNow} locales="id-ID" />
+                        </span>
+                        <span className="text-sm text-muted">/ {fmtID(targetCalories)} kkal</span>
+                      </div>
+                      <MeterBar
+                        label="Progres Kalori"
+                        value={kcalNow}
+                        target={targetCalories}
+                        unit="kkal"
+                        color="var(--color-accent)"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 border-t border-rule pt-3 text-xs">
+                      <div>
+                        <strong className="block font-mono text-sm font-semibold text-ink bh-num">
+                          {carbsNow} <span className="text-xs font-normal text-muted">g</span>
+                        </strong>
+                        <span className="text-xs text-muted">Karbohidrat</span>
+                      </div>
+                      <div>
+                        <strong className="block font-mono text-sm font-semibold text-ink bh-num">
+                          {proteinNow} <span className="text-xs font-normal text-muted">g</span>
+                        </strong>
+                        <span className="text-xs text-muted">Protein</span>
+                      </div>
+                      <div>
+                        <strong className="block font-mono text-sm font-semibold text-ink bh-num">
+                          {fatNow} <span className="text-xs font-normal text-muted">g</span>
+                        </strong>
+                        <span className="text-xs text-muted">Lemak</span>
+                      </div>
+                    </div>
+                  </Surface>
+
+                  <Surface className="md:col-span-2 lg:col-span-4 flex flex-col justify-between gap-4 p-5 sm:p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex size-8 items-center justify-center rounded-full bg-paper-3 text-ink">
+                          <Moon size={15} strokeWidth={1.75} />
+                        </span>
+                        <div>
+                          <h2 className="text-sm font-semibold text-ink">Tidur &amp; Berat</h2>
+                          <p className="text-xs text-muted">
+                            {latestSleepSummary?.localDate
+                              ? `Tidur ${latestSleepSummary.localDate}`
+                              : "Tren 7 hari"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="block font-mono text-xs font-semibold text-ink bh-num">
+                          {typeof latestWeight === "number"
+                            ? `${latestWeight.toFixed(1)} kg`
+                            : "Belum dicatat"}
+                        </span>
+                        <span className="block text-xs text-muted">Berat badan</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-3 border-t border-rule pt-3">
+                      <div>
+                        <span className="block text-xs text-muted">
+                          {isFallbackSleep
+                            ? `Terakhir sinkron (${latestSleepSummary?.localDate})`
+                            : "Tidur semalam"}
+                        </span>
+                        <div className="bh-figure text-3xl text-ink">
+                          {displayCardSleepMin
+                            ? fmtDuration(displayCardSleepMin)
+                            : "Belum ada"}
+                        </div>
+                      </div>
+                      <div className="text-right space-y-0.5">
+                        <span className="block text-xs text-muted">
+                          Target tidur 7–9 jam
+                        </span>
+                        <span
+                          className={`block text-xs font-semibold ${
+                            isFallbackSleep
+                              ? "text-muted"
+                              : sleepStatus.variant === "ok"
+                                ? "text-success"
+                                : sleepStatus.variant === "warn"
+                                  ? "text-accent"
+                                  : "text-muted"
+                          }`}
+                        >
+                          {isFallbackSleep
+                            ? "Hari ini belum sinkron"
+                            : sleepStatus.label}
+                        </span>
                       </div>
                     </div>
                   </Surface>
                 </div>
 
-                {/* 3. Kartu Ringkas Latihan Hari Ini */}
-                <Surface className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
-                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                      <Dumbbell size={18} strokeWidth={1.75} />
-                    </span>
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-ink">
-                          {workoutEnabled && todayWorkoutPlan
-                            ? todayWorkoutPlan.session.title
-                            : "Program Latihan Hari Ini"}
-                        </h2>
-                        {workoutEnabled && todayWorkoutPlan?.completed && (
-                          <Badge variant="ok">Selesai</Badge>
-                        )}
-                        {workoutEnabled && todayWorkoutPlan?.status === "skipped" && (
-                          <Badge variant="outline">Dilewati</Badge>
-                        )}
-                      </div>
-                      <p className="text-sm text-muted">
-                        {workoutEnabled && todayWorkoutPlan
-                          ? todayWorkoutPlan.session.modality === "rest"
-                            ? "Hari istirahat & pemulihan — tetap jaga langkah ringan dan hidrasi."
-                            : `Sekitar ${todayWorkoutPlan.session.durationMinutes} menit · ${todayWorkoutPlan.session.moves.length} langkah`
-                          : "Aktifkan panduan latihan harian sesuai alat dan waktumu."}
+                {/* Row 2.5: Section Program Olahraga & Animasi Workout (saat Toggle ON) */}
+                {workoutEnabled && (
+                  <TodayProgramCard
+                    activeDate={activeDateStr}
+                    mode={workoutMode}
+                    equipment={workoutEquipment}
+                    daysPerWeek={workoutDaysPerWeek}
+                    preferLowImpact={workoutPreferLowImpact}
+                    proteinPerKg={workoutProteinPerKg}
+                    smoothedWeight={smoothedWeightInfo}
+                    activeDateSleepMinutes={activeDateSleepMin}
+                    lastSyncedSleepDate={
+                      isFallbackSleep ? latestSleepSummary?.localDate : undefined
+                    }
+                    caloriesNow={kcalNow}
+                    targetCalories={targetCalories}
+                    proteinNow={proteinNow}
+                    targetProtein={targetProtein}
+                    waterNow={waterNow}
+                    summaries={state.summaries}
+                    hasGoogleHealthConnected={ghOk}
+                    localReadinessByDate={localReadinessByDate}
+                    localStatusByDate={localStatusByDate}
+                    onChangeMode={(m) => applyWorkoutSettingsPatch({ mode: m })}
+                    onChangeEquipment={(eq) =>
+                      applyWorkoutSettingsPatch({ equipment: eq })
+                    }
+                    onChangeReadiness={(dateStr, readiness) =>
+                      handleSetWorkoutDayState({ localDate: dateStr, readiness })
+                    }
+                    onSetSessionStatus={(dateStr, status, sessionKey, sessionTitle) =>
+                      handleSetWorkoutDayState({
+                        localDate: dateStr,
+                        status,
+                        sessionKey,
+                        sessionTitle,
+                      })
+                    }
+                    onQuickAddWater={(ml) =>
+                      handleEnqueueCommand("log_water", { ml })
+                    }
+                    onOpenTargetSettings={() => switchTab("target")}
+                    onDisableProgram={() =>
+                      applyWorkoutSettingsPatch({ enabled: false })
+                    }
+                  />
+                )}
+
+                {/* Row 3: Catatan makanan */}
+                <Surface className="space-y-4">
+                  <header className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-ink">
+                        Catatan makanan ({activeSummary?.localDate ?? "hari ini"})
+                      </h2>
+                      <p className="text-xs text-muted">
+                        {demoMode && isViewingLatest
+                          ? "Daftar contoh asupan harian beserta waktu"
+                          : "Ringkasan nutrisi terkonfirmasi dari Telegram"}
                       </p>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      variant={workoutEnabled ? "default" : "secondary"}
-                      className="min-h-11 px-5"
-                      onClick={() => {
-                        if (!workoutEnabled) {
-                          void applyWorkoutSettingsPatch({ enabled: true });
-                        }
-                        switchTab("latihan");
-                      }}
-                    >
-                      {workoutEnabled
-                        ? todayWorkoutPlan?.completed
-                          ? "Lihat Sesi"
-                          : "Mulai"
-                        : "Aktifkan & Mulai"}
-                    </Button>
-                  </div>
+                    {demoMode && isViewingLatest && (
+                      <Badge variant="outline">Data Contoh</Badge>
+                    )}
+                  </header>
+
+                  {demoMode && isViewingLatest ? (
+                    <ul className="divide-y divide-rule text-sm">
+                      {DEMO_MEALS.map((m) => (
+                        <li
+                          key={m.name}
+                          className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs text-muted bh-num">{m.time}</span>
+                              <span className="font-medium text-ink">{m.name}</span>
+                            </div>
+                            <div className="text-xs text-muted">{m.portion}</div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-mono font-semibold text-ink bh-num">
+                              {m.kcal} kkal
+                            </div>
+                            <div className="font-mono text-xs text-muted bh-num">
+                              P {m.protein}g / K {m.carbs}g / L {m.fat}g
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : activeSummary && activeSummary.caloriesKcal > 0 ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <Well className="!p-3">
+                          <div className="text-xs text-muted">Total Kalori</div>
+                          <div className="mt-1 font-mono text-base font-semibold text-ink bh-num">
+                            {fmtID(Math.round(activeSummary.caloriesKcal))} kkal
+                          </div>
+                        </Well>
+                        <Well className="!p-3">
+                          <div className="text-xs text-muted">Protein</div>
+                          <div className="mt-1 font-mono text-base font-semibold text-ink bh-num">
+                            {Math.round(activeSummary.proteinGrams)} g
+                          </div>
+                        </Well>
+                        <Well className="!p-3">
+                          <div className="text-xs text-muted">Karbohidrat</div>
+                          <div className="mt-1 font-mono text-base font-semibold text-ink bh-num">
+                            {Math.round(activeSummary.carbsGrams)} g
+                          </div>
+                        </Well>
+                        <Well className="!p-3">
+                          <div className="text-xs text-muted">Lemak</div>
+                          <div className="mt-1 font-mono text-base font-semibold text-ink bh-num">
+                            {Math.round(activeSummary.fatGrams)} g
+                          </div>
+                        </Well>
+                      </div>
+                    </div>
+                  ) : (
+                    <Well className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="text-sm font-medium text-ink">
+                          Belum ada catatan makanan pada tanggal ini
+                        </div>
+                        <p className="text-xs text-muted">
+                          Kirim foto makanan atau teks menu ke @blanchealthbot lalu balas <code className="font-mono text-ink">ya</code> untuk menyimpan estimasi nutrisi.
+                        </p>
+                      </div>
+                      <a
+                        href="https://t.me/blanchealthbot"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-well bg-accent px-4 text-xs font-medium text-accent-ink no-underline transition-colors hover:bg-accent-hover"
+                      >
+                        Buka @blanchealthbot
+                      </a>
+                    </Well>
+                  )}
                 </Surface>
               </div>
             );
