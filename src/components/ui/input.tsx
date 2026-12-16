@@ -17,12 +17,16 @@ Input.displayName = "Input";
 
 export const NativeSelect = React.forwardRef<
   HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement>
->(({ className, children, ...props }, ref) => (
-  <div className="relative">
+  React.SelectHTMLAttributes<HTMLSelectElement> & { wrapperClassName?: string }
+>(({ className, wrapperClassName, children, ...props }, ref) => (
+  <div className={cn("relative flex items-center", wrapperClassName)}>
     <select
       ref={ref}
-      className={cn(fieldBase, "h-9 appearance-none pr-8", className)}
+      className={cn(
+        fieldBase,
+        "h-9 appearance-none [-webkit-appearance:none] bg-none pr-8 leading-normal",
+        className,
+      )}
       {...props}
     >
       {children}

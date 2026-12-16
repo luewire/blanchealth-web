@@ -1519,13 +1519,13 @@ export default function DashboardClient() {
 
           <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
             {(tab === "beranda" || tab === "latihan" || tab === "nutrisi") && state.summaries.length > 0 && (
-              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 rounded-full border border-rule bg-paper-2 px-2 py-1">
+              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-full border border-rule bg-paper-2 px-1.5 py-1">
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   disabled={activeIndex <= 0}
                   aria-label="Hari sebelumnya"
-                  className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0"
+                  className="size-10 shrink-0 rounded-full sm:size-8"
                   onClick={() => {
                     if (activeIndex > 0) {
                       setSelectedDate(state.summaries[activeIndex - 1].localDate);
@@ -1538,7 +1538,8 @@ export default function DashboardClient() {
                   aria-label="Pilih tanggal riwayat"
                   value={activeSummary?.localDate ?? ""}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-10 sm:h-8 flex-1 sm:flex-initial min-w-0 sm:min-w-[140px] border-0 bg-transparent text-xs font-mono bh-num shadow-none"
+                  wrapperClassName="flex-1 min-w-0 sm:flex-initial"
+                  className="h-10 sm:h-8 w-full sm:min-w-[168px] border-0 bg-transparent pl-3 pr-7 text-center sm:text-left text-xs font-mono bh-num shadow-none"
                 >
                   {[...state.summaries].reverse().map((s) => (
                     <option key={s.localDate} value={s.localDate}>
@@ -1551,7 +1552,7 @@ export default function DashboardClient() {
                   size="icon-sm"
                   disabled={activeIndex >= state.summaries.length - 1}
                   aria-label="Hari berikutnya"
-                  className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0"
+                  className="size-10 shrink-0 rounded-full sm:size-8"
                   onClick={() => {
                     if (activeIndex < state.summaries.length - 1) {
                       setSelectedDate(state.summaries[activeIndex + 1].localDate);
