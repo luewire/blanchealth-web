@@ -124,6 +124,8 @@ export function MusculoProgramCard({
   const [showSettingsDrawer, setShowSettingsDrawer] = useState<boolean>(false);
   const [showOptionalTreadmill, setShowOptionalTreadmill] =
     useState<boolean>(false);
+  const [showManualTreadmillEdit, setShowManualTreadmillEdit] =
+    useState<boolean>(false);
   const [selectedMoveIdx, setSelectedMoveIdx] = useState<number>(0);
   const [doneMoves, setDoneMoves] = useState<Record<string, boolean>>({});
   const [portion, setPortion] = useState<"full" | "light" | "recovery">("full");
@@ -1345,43 +1347,70 @@ export function MusculoProgramCard({
             </div>
           </div>
 
-          {/* Step 4: Treadmill & Simpan (Ringkas) */}
+          {/* Step 4: Treadmill & Simpan (Otomatis Ditetapkan) */}
           <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <Activity size={13} className="text-accent" />
-                  {decision.treadmillGuidanceTitle}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <Activity size={13} className="text-accent" />
+                    {decision.treadmillGuidanceTitle}
+                  </span>
+                  {treadmillType !== "none" && (
+                    <Badge variant="ok" className="text-[11px] font-mono">
+                      {treadmillMinutes} mnt · RPE {treadmillRpe}
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-[11px] text-muted">
                   {decision.treadmillGuidanceDetail}
                 </p>
               </div>
-              {!hasMotor && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowOptionalTreadmill((v) => !v)}
-                  className="h-7 text-[11px]"
-                >
-                  {showOptionalTreadmill
-                    ? "Tutup Treadmill"
-                    : "+ Tambah Treadmill"}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                {!hasMotor && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const next = !showOptionalTreadmill;
+                      setShowOptionalTreadmill(next);
+                      if (!next) {
+                        handleSelectTreadmillType("none");
+                        setShowManualTreadmillEdit(false);
+                      } else if (treadmillType === "none") {
+                        handleSelectTreadmillType("easy");
+                      }
+                    }}
+                    className="h-7 text-[11px]"
+                  >
+                    {showOptionalTreadmill
+                      ? "Tutup Treadmill"
+                      : "+ Tambah Treadmill"}
+                  </Button>
+                )}
+                {(hasMotor || showOptionalTreadmill) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowManualTreadmillEdit((v) => !v)}
+                    className="text-[11px] text-muted underline hover:text-ink px-1"
+                  >
+                    {showManualTreadmillEdit ? "Tutup ubah" : "Ubah"}
+                  </button>
+                )}
+              </div>
             </div>
 
-            {(hasMotor || showOptionalTreadmill) && (
+            {showManualTreadmillEdit && (hasMotor || showOptionalTreadmill) && (
               <div className="space-y-2.5 border-t border-rule pt-2.5">
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       { key: "none", label: "Tidak Ada" },
-                      { key: "walk", label: "Jalan Santai" },
-                      { key: "easy", label: "Mudah (20–30m)" },
-                      { key: "threshold", label: "Threshold (3×6m)" },
-                      { key: "vo2max_4x4", label: "VO2max 4×4m" },
+                      { key: "walk", label: "Jalan Santai (20m)" },
+                      { key: "easy", label: "Mudah (25m)" },
+                      { key: "threshold", label: "Threshold (36m)" },
+                      { key: "vo2max_4x4", label: "VO2max 4×4m (35m)" },
                     ] as const
                   ).map((tm) => (
                     <button
