@@ -32,6 +32,7 @@ import {
   computeMusculoDecision,
   computeMusculoWeeklyProgress,
   findLastActualForExercise,
+  formatPlainSetsReps,
   getMonSunWeekDates,
   getRecommendedWeeklySlot,
   toPlannedMove,
@@ -1312,6 +1313,18 @@ export function MusculoProgramCard({
               <WorkoutAnimationPlayer move={currentPlannedMove} />
 
               <div className="rounded-well border border-rule bg-paper p-3 space-y-2">
+                <div className="text-[11px] text-ink-2 leading-relaxed">
+                  <strong>Panduan singkat:</strong>{" "}
+                  <span className="font-mono text-accent">
+                    {formatPlainSetsReps(
+                      effectiveReduceLegSets && currentMoveSpec.adjustedSetsReps
+                        ? currentMoveSpec.adjustedSetsReps
+                        : currentMoveSpec.normalSetsReps,
+                    )}
+                  </span>{" "}
+                  · Istirahat 2 mnt antar ronde, berhenti saat terasa masih kuat
+                  2–3 ulangan lagi.
+                </div>
                 <div className="flex items-center justify-between text-xs">
                   <Label htmlFor="musculo-active-ex" className="font-semibold">
                     Catat beban untuk: {currentMoveSpec.name}

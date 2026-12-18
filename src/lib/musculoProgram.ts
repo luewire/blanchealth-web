@@ -41,6 +41,12 @@ export interface MusculoPlanSpec {
   moves: MusculoMoveSpec[];
 }
 
+export function formatPlainSetsReps(setsReps: string): string {
+  const m = setsReps.match(/^([\d–]+)\s*×\s*([\d–]+)(.*)$/);
+  if (!m) return setsReps;
+  const [, sets, reps, suffix] = m;
+  return `${sets} ronde · ${reps} kali${suffix ? ` ${suffix.trim()}` : ""}`;
+}
 export function toPlannedMove(
   move: MusculoMoveSpec,
   reduceLegSets: boolean,
@@ -87,7 +93,8 @@ export const MUSCULO_PLANS: Record<
       {
         name: "Romanian deadlift",
         slug: "romanian-deadlift",
-        cueId: "Dorong pinggul ke belakang dengan lutut sedikit menekuk, rasakan tarikan hamstring.",
+        cueId:
+          "Berdiri pegang beban di depan paha, dorong pantat ke belakang sambil menjaga punggung tetap lurus (lutut sedikit ditekuk saja) sampai paha belakang terasa ketarik, lalu berdiri tegak lagi.",
         tempo: "3-1-1",
         muscles: ["hamstring", "gluteal", "lower-back"],
         normalSetsReps: "2–3 × 8–12",
@@ -434,17 +441,17 @@ export function computeMusculoDecision(
   if (hasMotor) {
     if (opts.soreness === "sangat_pegal") {
       recommendedTreadmillType = "walk";
-      treadmillGuidanceTitle = "Treadmill Wajib: Jalan Santai";
+      treadmillGuidanceTitle = "Treadmill Wajib: Jalan Santai (20 mnt)";
       treadmillGuidanceDetail =
-        "Karena menggunakan motor dan kaki sangat pegal, lakukan jalan santai di treadmill (atau pilih Rest untuk membatalkan sesi gym & kewajiban treadmill).";
+        "Jalan kaki santai di treadmill untuk melemaskan kaki yang sangat pegal tanpa memaksa sendi (atau pilih Rest untuk istirahat penuh).";
     } else if (opts.soreness === "segar" && thresholdEligible) {
       recommendedTreadmillType = "threshold";
-      treadmillGuidanceTitle = "Treadmill Kualitas (Threshold)";
+      treadmillGuidanceTitle = "Treadmill Kualitas (Threshold · 36 mnt)";
       treadmillGuidanceDetail =
-        "10–15 mnt pemanasan → 3 × 6 mnt berat-terkendali (jeda 2 mnt joging ringan) → 5–10 mnt pendinginan. Kuota minggu ini 0/1.";
+        "Latihan lari tempo stabil (agak ngos-ngosan tapi masih terkontrol, bukan sprint): 10 mnt pemanasan jalan/joging → 3 ronde (6 mnt lari stabil + 2 mnt jalan/joging pelan) → 4 mnt jalan pendinginan. Cukup 1×/minggu (kuota 0/1).";
     } else {
       recommendedTreadmillType = "easy";
-      treadmillGuidanceTitle = "Treadmill Mudah (20–30 mnt)";
+      treadmillGuidanceTitle = "Treadmill Mudah (25 mnt)";
       const reason = !opts.runningFamiliar
         ? "Status terbiasa lari belum diaktifkan"
         : weeklyThresholdCount >= 1
@@ -452,7 +459,7 @@ export function computeMusculoDecision(
           : hasRecentHardOrHeavyLegs48h
             ? "Ada sesi keras / kaki berat <48 jam"
             : "Kondisi kaki agak pegal";
-      treadmillGuidanceDetail = `${reason} — lakukan 20–30 mnt jalan cepat atau joging santai pada intensitas percakapan nyaman.`;
+      treadmillGuidanceDetail = `${reason} — jalan cepat atau lari pelan 25 mnt dengan napas santai (masih nyaman buat mengobrol).`;
     }
   }
 
