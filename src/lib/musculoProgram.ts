@@ -535,3 +535,117 @@ export function findLastActualForExercise(
   }
   return null;
 }
+
+export interface MusculoWeeklySlot {
+  dayIndexMon0: number; // 0 = Sen .. 6 = Min
+  status: "rest" | "light" | "gym";
+  shortBadge: string;
+  title: string;
+  subtitle: string;
+  planKey: Exclude<MusculoPlanKey, "none">;
+  didStrength: boolean;
+  defaultTreadmill: Exclude<MusculoTreadmillType, "vo2max_4x4">;
+}
+
+/**
+ * Jadwal otomatis 1 minggu (Senin–Minggu) agar user tidak perlu memilih menu manual:
+ * - Senin: Beban A (Seluruh Tubuh · Fokus Kaki)
+ * - Selasa: Rest (Pemulihan)
+ * - Rabu: Beban B (Tubuh Atas)
+ * - Kamis: Kardio Kualitas / Jalan Santai (Treadmill Threshold bila motor & siap, atau Aktivitas Ringan)
+ * - Jumat: Rest (Pemulihan)
+ * - Sabtu: Beban C (Seluruh Tubuh Ringan)
+ * - Minggu: Rest Penuh
+ */
+export function getRecommendedWeeklySlot(
+  dateStr: string,
+  runningFamiliar: boolean,
+): MusculoWeeklySlot {
+  const dt = parseIsoDateUTC(dateStr);
+  const utcDay = dt.getUTCDay(); // 0 Sun .. 6 Sat
+  const dayIndexMon0 = utcDay === 0 ? 6 : utcDay - 1;
+
+  switch (dayIndexMon0) {
+    case 0:
+      return {
+        dayIndexMon0,
+        status: "gym",
+        shortBadge: "Beban A",
+        title: "Jadwal Senin: Beban A (Fokus Kaki)",
+        subtitle: "Sesi kekuatan utama tubuh bawah & dorong-tarik.",
+        planKey: "A",
+        didStrength: true,
+        defaultTreadmill: "none",
+      };
+    case 1:
+      return {
+        dayIndexMon0,
+        status: "rest",
+        shortBadge: "Rest",
+        title: "Jadwal Selasa: Rest & Pemulihan",
+        subtitle: "Istirahat penuh setelah sesi kaki kemarin.",
+        planKey: "B",
+        didStrength: false,
+        defaultTreadmill: "none",
+      };
+    case 2:
+      return {
+        dayIndexMon0,
+        status: "gym",
+        shortBadge: "Beban B",
+        title: "Jadwal Rabu: Beban B (Tubuh Atas)",
+        subtitle: "Fokus dada, punggung, bahu, dan lengan.",
+        planKey: "B",
+        didStrength: true,
+        defaultTreadmill: "none",
+      };
+    case 3:
+      return {
+        dayIndexMon0,
+        status: "light",
+        shortBadge: runningFamiliar ? "Kardio" : "Ringan",
+        title: runningFamiliar
+          ? "Jadwal Kamis: Kardio Kualitas / Jalan Santai"
+          : "Jadwal Kamis: Jalan Santai / Mobilitas (30 mnt)",
+        subtitle: runningFamiliar
+          ? "Bisa jalan santai 30 mnt atau ke gym untuk Treadmill Threshold (1×/minggu)."
+          : "Aktivitas ringan untuk pemulihan aktif tanpa membebani sendi.",
+        planKey: "upper_light",
+        didStrength: false,
+        defaultTreadmill: runningFamiliar ? "threshold" : "easy",
+      };
+    case 4:
+      return {
+        dayIndexMon0,
+        status: "rest",
+        shortBadge: "Rest",
+        title: "Jadwal Jumat: Rest & Pemulihan",
+        subtitle: "Istirahat sebelum sesi Beban C akhir pekan.",
+        planKey: "C",
+        didStrength: false,
+        defaultTreadmill: "none",
+      };
+    case 5:
+      return {
+        dayIndexMon0,
+        status: "gym",
+        shortBadge: "Beban C",
+        title: "Jadwal Sabtu: Beban C (Seluruh Tubuh Ringan)",
+        subtitle: "Variasi mesin & dumbbell dengan volume terkendali.",
+        planKey: "C",
+        didStrength: true,
+        defaultTreadmill: "none",
+      };
+    default:
+      return {
+        dayIndexMon0,
+        status: "rest",
+        shortBadge: "Rest",
+        title: "Jadwal Minggu: Rest Penuh",
+        subtitle: "Pemulihan total menyambut minggu baru.",
+        planKey: "A",
+        didStrength: false,
+        defaultTreadmill: "none",
+      };
+  }
+}

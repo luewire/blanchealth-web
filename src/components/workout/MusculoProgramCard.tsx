@@ -33,6 +33,7 @@ import {
   computeMusculoWeeklyProgress,
   findLastActualForExercise,
   getMonSunWeekDates,
+  getRecommendedWeeklySlot,
   toPlannedMove,
 } from "@/lib/musculoProgram";
 import { roundProtein5g } from "@/lib/workoutProgram";
@@ -121,7 +122,6 @@ export function MusculoProgramCard({
 }: MusculoProgramCardProps) {
   const [selectedDate, setSelectedDate] = useState<string>(activeDate);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState<boolean>(false);
-  const [showPlanSwitcher, setShowPlanSwitcher] = useState<boolean>(false);
   const [showOptionalTreadmill, setShowOptionalTreadmill] =
     useState<boolean>(false);
   const [selectedMoveIdx, setSelectedMoveIdx] = useState<number>(0);
@@ -150,7 +150,12 @@ export function MusculoProgramCard({
     [summaries, selectedDate],
   );
 
-  const [status, setStatus] = useState<MusculoStatus>("gym");
+  const weeklySlot = useMemo(
+    () => getRecommendedWeeklySlot(selectedDate, runningFamiliar),
+    [selectedDate, runningFamiliar],
+  );
+
+  const [status, setStatus] = useState<MusculoStatus>(weeklySlot.status);
   const [lightKind, setLightKind] = useState<"jalan_santai" | "mobilitas">(
     "jalan_santai",
   );
@@ -261,7 +266,7 @@ export function MusculoProgramCard({
       setDoneMoves(doneMap);
       setNotes(existingLog.notes || "");
     } else {
-      setStatus("gym");
+      setStatus(weeklySlot.status);
       setLightKind("jalan_santai");
       setLightDuration(30);
       setLightRpe(3);
@@ -272,7 +277,7 @@ export function MusculoProgramCard({
       setInboundMinutes(MUSCULO_ROUTE_INFO.defaultWalkMinutes);
       setSoreness("segar");
       setPlanOverride(null);
-      setDidStrength(true);
+      setDidStrength(weeklySlot.didStrength);
       setTreadmillType("none");
       setShowOptionalTreadmill(false);
       setTreadmillMinutes(0);
@@ -283,7 +288,7 @@ export function MusculoProgramCard({
       setDoneMoves({});
       setNotes("");
     }
-  }, [existingLog, selectedDate]);
+  }, [existingLog, selectedDate, weeklySlot]);
 
   useEffect(() => {
     if (existingLog) return;
@@ -310,7 +315,16 @@ export function MusculoProgramCard({
     soreness,
   ]);
 
-  const activePlanKey = planOverride ?? decision.recommendedPlanKey;
+  const activePlanKey: Exclude<MusculoPlanKey, "none"> =
+    planOverride ??
+    (soreness === "sangat_pegal"
+      ? "upper_light"
+      : soreness === "agak_pegal" ||
+          decision.hasRecentHardOrHeavyLegs48h ||
+          outbound === "lari" ||
+          inbound === "lari"
+        ? decision.recommendedPlanKey
+        : weeklySlot.planKey);
   const activePlanSpec = MUSCULO_PLANS[activePlanKey];
   const safeMoveIdx = Math.min(
     selectedMoveIdx,
@@ -661,16 +675,17 @@ export function MusculoProgramCard({
         <div className="grid grid-cols-7 gap-1.5">
           {weekDates.map((d, idx) => {
             const log = musculoLogs.find((l) => l.localDate === d);
+            const slot = getRecommendedWeeklySlot(d, runningFamiliar);
             const isSelected = d === selectedDate;
             const badgeText = log
               ? log.status === "rest"
-                ? "Rest"
+                ? "✓ Rest"
                 : log.status === "light"
-                  ? "Ringan"
+                  ? "✓ Ringan"
                   : log.planKey !== "none"
-                    ? `Gym ${log.planKey === "upper_light" ? "UL" : log.planKey}`
-                    : "Gym"
-              : "—";
+                    ? `✓ ${log.planKey === "upper_light" ? "Ringan" : `Beban ${log.planKey}`}`
+                    : "✓ Gym"
+              : slot.shortBadge;
             return (
               <button
                 key={d}
@@ -690,7 +705,7 @@ export function MusculoProgramCard({
                 </span>
                 <span
                   className={`mt-0.5 block truncate text-[10px] font-semibold ${
-                    log ? "text-accent" : "text-muted"
+                    log ? "text-success" : "text-accent"
                   }`}
                 >
                   {badgeText}
@@ -698,6 +713,19 @@ export function MusculoProgramCard({
               </button>
             );
           })}
+        </div>
+
+        {/* Arahan otomatis hari yang dipilih */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-accent/30 bg-accent-soft/35 px-3.5 py-2 text-xs">
+          <div>
+            <strong className="text-ink">{weeklySlot.title}</strong>
+            <span className="ml-2 text-ink-2">{weeklySlot.subtitle}</span>
+          </div>
+          {existingLog && (
+            <Badge variant="ok" className="text-[10px]">
+              Sudah dicatat
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -1046,7 +1074,7 @@ export function MusculoProgramCard({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <span className="block text-[11px] font-medium text-accent">
-                    Menu Disarankan Hari Ini
+                    Menu Otomatis Hari Ini
                   </span>
                   <h3 className="text-sm font-semibold text-ink">
                     {activePlanSpec.title}
@@ -1056,56 +1084,16 @@ export function MusculoProgramCard({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={markAllRequiredDone}
-                    className="h-7 px-2.5 text-[11px]"
-                  >
-                    Tandai Semua
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setShowPlanSwitcher((v) => !v)}
-                    className="text-[11px] text-muted underline hover:text-ink px-1"
-                  >
-                    Ganti
-                  </button>
-                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={markAllRequiredDone}
+                  className="h-7 px-2.5 text-[11px]"
+                >
+                  Tandai Semua
+                </Button>
               </div>
-
-              {showPlanSwitcher && (
-                <div className="flex flex-wrap gap-1.5 border-b border-rule pb-2.5">
-                  {(["A", "B", "C", "upper_light"] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => {
-                        setPlanOverride(k);
-                        setSelectedMoveIdx(0);
-                      }}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                        activePlanKey === k
-                          ? "border-accent bg-accent text-accent-ink"
-                          : "border-rule bg-paper-2 text-muted hover:text-ink"
-                      }`}
-                    >
-                      {k === "upper_light" ? "Tubuh Atas Ringan" : `Beban ${k}`}
-                    </button>
-                  ))}
-                  <label className="ml-auto flex items-center gap-1.5 text-[11px] text-ink-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={didStrength}
-                      onChange={(e) => setDidStrength(e.target.checked)}
-                      className="accent-[var(--color-accent)]"
-                    />
-                    <span>Hitung sesi beban</span>
-                  </label>
-                </div>
-              )}
 
               {decision.reduceLegSets && (
                 <p className="text-[11px] font-medium text-accent">
