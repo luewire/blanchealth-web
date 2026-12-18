@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  Check,
   CheckCircle2,
   Droplets,
   Dumbbell,
@@ -32,6 +33,7 @@ import {
   computeMusculoWeeklyProgress,
   findLastActualForExercise,
   getMonSunWeekDates,
+  toPlannedMove,
 } from "@/lib/musculoProgram";
 import { roundProtein5g } from "@/lib/workoutProgram";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/controls";
 import { Surface, Well } from "@/components/ui/surface";
+import { WorkoutAnimationPlayer } from "@/components/workout/WorkoutAnimationPlayer";
 
 export interface MusculoLogSubmitPayload {
   localDate: string;
@@ -118,6 +121,11 @@ export function MusculoProgramCard({
 }: MusculoProgramCardProps) {
   const [selectedDate, setSelectedDate] = useState<string>(activeDate);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState<boolean>(false);
+  const [showPlanSwitcher, setShowPlanSwitcher] = useState<boolean>(false);
+  const [showOptionalTreadmill, setShowOptionalTreadmill] =
+    useState<boolean>(false);
+  const [selectedMoveIdx, setSelectedMoveIdx] = useState<number>(0);
+  const [doneMoves, setDoneMoves] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -187,8 +195,8 @@ export function MusculoProgramCard({
   );
   const [notes, setNotes] = useState<string>("");
 
-  // Sync form state when switching date or loading an existing log
   useEffect(() => {
+    setSelectedMoveIdx(0);
     if (existingLog) {
       setStatus(existingLog.status);
       setLightKind(
@@ -237,16 +245,20 @@ export function MusculoProgramCard({
           : "none"
       ) as MusculoTreadmillType;
       setTreadmillType(tmType);
+      setShowOptionalTreadmill(tmType !== "none");
       setTreadmillMinutes(existingLog.treadmillMinutes);
       setTreadmillRpe(existingLog.treadmillRpe || 6);
       setStrengthDuration(existingLog.strengthDuration || 45);
       setStrengthRpe(existingLog.strengthRpe || 7);
 
       const exMap: Record<string, string> = {};
+      const doneMap: Record<string, boolean> = {};
       for (const item of existingLog.exercisesActual) {
         exMap[item.name] = item.actual;
+        doneMap[item.name] = true;
       }
       setExerciseInputs(exMap);
+      setDoneMoves(doneMap);
       setNotes(existingLog.notes || "");
     } else {
       setStatus("gym");
@@ -262,20 +274,22 @@ export function MusculoProgramCard({
       setPlanOverride(null);
       setDidStrength(true);
       setTreadmillType("none");
+      setShowOptionalTreadmill(false);
       setTreadmillMinutes(0);
       setTreadmillRpe(6);
       setStrengthDuration(45);
       setStrengthRpe(7);
       setExerciseInputs({});
+      setDoneMoves({});
       setNotes("");
     }
   }, [existingLog, selectedDate]);
 
-  // Update default treadmill recommendation when commute/soreness changes on an unsaved day
   useEffect(() => {
     if (existingLog) return;
     const recTm = decision.recommendedTreadmillType;
     setTreadmillType(recTm);
+    setShowOptionalTreadmill(recTm !== "none");
     if (recTm === "none") {
       setTreadmillMinutes(0);
     } else if (recTm === "walk") {
@@ -298,6 +312,17 @@ export function MusculoProgramCard({
 
   const activePlanKey = planOverride ?? decision.recommendedPlanKey;
   const activePlanSpec = MUSCULO_PLANS[activePlanKey];
+  const safeMoveIdx = Math.min(
+    selectedMoveIdx,
+    Math.max(0, activePlanSpec.moves.length - 1),
+  );
+  const currentMoveSpec = activePlanSpec.moves[safeMoveIdx];
+  const currentPlannedMove = useMemo(
+    () => toPlannedMove(currentMoveSpec, decision.reduceLegSets),
+    [currentMoveSpec, decision.reduceLegSets],
+  );
+
+  const hasMotor = outbound === "motor" || inbound === "motor";
 
   const handleSelectPairCommute = (mode: Exclude<MusculoCommuteMode, "none">) => {
     setSeparateReturn(false);
@@ -339,6 +364,21 @@ export function MusculoProgramCard({
       setTreadmillMinutes(treadmillMinutes > 0 ? treadmillMinutes : 35);
       setTreadmillRpe(9);
     }
+  };
+
+  const toggleMoveDone = (moveName: string) => {
+    setDoneMoves((prev) => ({
+      ...prev,
+      [moveName]: !prev[moveName],
+    }));
+  };
+
+  const markAllRequiredDone = () => {
+    const next: Record<string, boolean> = {};
+    for (const m of activePlanSpec.moves) {
+      if (!m.optional) next[m.name] = true;
+    }
+    setDoneMoves((prev) => ({ ...prev, ...next }));
   };
 
   const vo2ThresholdConflictWarning =
@@ -399,10 +439,18 @@ export function MusculoProgramCard({
         const effectiveStrength =
           didStrength || activePlanKey === "upper_light";
         const exercisesActual: MusculoExerciseActual[] = activePlanSpec.moves
-          .map((m) => ({
-            name: m.name,
-            actual: (exerciseInputs[m.name] ?? "").trim(),
-          }))
+          .map((m) => {
+            const typed = (exerciseInputs[m.name] ?? "").trim();
+            if (typed.length > 0) return { name: m.name, actual: typed };
+            if (doneMoves[m.name]) {
+              const target =
+                decision.reduceLegSets && m.adjustedSetsReps
+                  ? m.adjustedSetsReps
+                  : m.normalSetsReps;
+              return { name: m.name, actual: `Selesai (${target})` };
+            }
+            return { name: m.name, actual: "" };
+          })
           .filter((e) => e.actual.length > 0);
 
         await onSaveMusculoLog({
@@ -450,7 +498,7 @@ export function MusculoProgramCard({
               Program Pribadi · {MUSCULO_ROUTE_INFO.gymName}
             </h2>
             <Badge variant="outline" className="text-[11px]">
-              Khusus Admin · 2,1 km (~29 mnt jalan)
+              2,1 km (~29 mnt jalan)
             </Badge>
             {existingLog && (
               <Badge variant="ok" className="text-[11px] gap-1">
@@ -459,9 +507,8 @@ export function MusculoProgramCard({
             )}
           </div>
           <p className="text-xs text-muted">
-            Jadwal fleksibel harian (tanpa kunci Senin–Minggu dan tanpa utang
-            sesi). Terhubung ke AI Coach, Morning/Daily Report, dan target
-            protein.
+            Pilih kondisi hari ini, ikuti animasi gerakannya, lalu simpan apa
+            yang benar-benar Anda kerjakan.
           </p>
         </div>
 
@@ -498,14 +545,12 @@ export function MusculoProgramCard({
                 aria-label="Sudah terbiasa berlari"
               />
               <span className="text-xs font-medium text-ink">
-                Sudah terbiasa berlari (`runningFamiliar`)
+                Sudah terbiasa berlari (syarat Treadmill Threshold 3×6 mnt)
               </span>
             </div>
             <p className="text-xs text-muted">
-              Syarat wajib sebelum rekomendasi{" "}
-              <strong>Treadmill Threshold (3×6 mnt)</strong> aktif saat
-              bermotor dan kaki segar. Jika belum, app otomatis menyarankan{" "}
-              <em>Treadmill Mudah</em>.
+              Jika belum aktif, saat bermotor app menyarankan Treadmill Mudah
+              (20–30 mnt).
             </p>
           </div>
           <Button
@@ -520,7 +565,7 @@ export function MusculoProgramCard({
         </Well>
       )}
 
-      {/* Cross-feature BlancHealth context strip */}
+      {/* Context strip */}
       <div className="grid gap-2.5 sm:grid-cols-4">
         <div className="rounded-well border border-rule bg-paper px-3 py-2 text-xs">
           <span className="flex items-center gap-1.5 text-muted">
@@ -579,27 +624,17 @@ export function MusculoProgramCard({
         </div>
       </div>
 
-      {/* Weekly Progress Strip (Aktual, Tanpa Utang) */}
+      {/* Weekly Progress Strip */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-ink">
-            Progres Minggu Ini ({weeklyProgress.weekStart} s.d.{" "}
-            {weeklyProgress.weekEnd})
-          </span>
-          <span className="text-[11px] text-muted">
-            Aktual tanpa utang · Cek tren beban pribadi, bukan diagnosis cedera
-          </span>
-        </div>
-
         <div className="grid gap-2.5 sm:grid-cols-4">
           <div className="rounded-well border border-rule bg-paper p-3 text-xs">
-            <span className="block text-muted">Sesi Beban Aktual</span>
+            <span className="block text-muted">Sesi Beban Minggu Ini</span>
             <strong className="mt-0.5 block font-mono text-base text-ink bh-num">
               {weeklyProgress.strengthSessions} / 2–3 sesi
             </strong>
           </div>
           <div className="rounded-well border border-rule bg-paper p-3 text-xs">
-            <span className="block text-muted">Sesi Kualitas (Threshold)</span>
+            <span className="block text-muted">Sesi Threshold</span>
             <strong className="mt-0.5 block font-mono text-base text-ink bh-num">
               {weeklyProgress.qualitySessions} / 1 sesi
             </strong>
@@ -611,14 +646,13 @@ export function MusculoProgramCard({
             </strong>
           </div>
           <div className="rounded-well border border-rule bg-paper p-3 text-xs">
-            <span className="block text-muted">Skor Beban Mingguan</span>
+            <span className="block text-muted">Tren Beban Mingguan</span>
             <strong className="mt-0.5 block font-mono text-base text-ink bh-num">
               {fmtID(weeklyProgress.totalSessionLoad)}
             </strong>
             <span className="block text-[11px] text-muted bh-num">
               Beban {fmtID(weeklyProgress.strengthLoad)} · Treadmill{" "}
-              {fmtID(weeklyProgress.treadmillLoad)} (lalu{" "}
-              {fmtID(weeklyProgress.prevWeekSessionLoad)})
+              {fmtID(weeklyProgress.treadmillLoad)}
             </span>
           </div>
         </div>
@@ -671,7 +705,7 @@ export function MusculoProgramCard({
       <div className="space-y-3 border-t border-rule pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ink">
-            1. Status Hari Ini ({selectedDate})
+            1. Hari Ini Mau Apa? ({selectedDate})
           </span>
           {existingLog && (
             <button
@@ -687,9 +721,9 @@ export function MusculoProgramCard({
         <div className="grid grid-cols-3 gap-2">
           {(
             [
-              { key: "rest", label: "Rest (Istirahat Penuh)" },
+              { key: "rest", label: "Rest (Istirahat)" },
               { key: "light", label: "Aktivitas Ringan" },
-              { key: "gym", label: "Gym (Musculo Gym)" },
+              { key: "gym", label: "Ke Musculo Gym" },
             ] as const
           ).map((item) => (
             <button
@@ -712,22 +746,14 @@ export function MusculoProgramCard({
       {status === "rest" && (
         <Well className="space-y-3">
           <p className="text-xs text-ink-2 leading-relaxed">
-            <strong>Rest berarti istirahat penuh:</strong> tidak ada latihan
-            beban dan tidak ada kewajiban treadmill (termasuk jika biasanya
-            bermotor). Sesi ini tidak menjadi utang keesokan harinya (0 mnt
-            aerobik, 0 beban).
+            <strong>Rest berarti istirahat penuh:</strong> tidak ada beban dan
+            tidak ada kewajiban treadmill. Tidak perlu dibayar besok.
           </p>
-          <div className="space-y-1.5">
-            <Label htmlFor="musculo-rest-notes" className="text-xs">
-              Catatan opsional
-            </Label>
-            <Input
-              id="musculo-rest-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Fokus pemulihan, tidur cukup"
-            />
-          </div>
+          <Input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Catatan opsional (mis. tidur cukup, pemulihan)"
+          />
           <Button
             type="button"
             disabled={saving}
@@ -743,7 +769,7 @@ export function MusculoProgramCard({
         <Well className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Jenis Aktivitas</Label>
+              <Label className="text-xs">Jenis</Label>
               <div className="flex gap-1.5">
                 {(
                   [
@@ -800,22 +826,15 @@ export function MusculoProgramCard({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="musculo-light-notes" className="text-xs">
-              Catatan opsional
-            </Label>
-            <Input
-              id="musculo-light-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Jalan sore santai + peregangan pinggul"
-            />
-          </div>
+          <Input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Catatan opsional"
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-muted bh-num">
-              Pratinjau: +{liveAerobicMinutes} mnt aerobik · Skor beban{" "}
-              {liveSessionLoad}
+              +{liveAerobicMinutes} mnt aerobik · Skor beban {liveSessionLoad}
             </span>
             <Button
               type="button"
@@ -830,321 +849,335 @@ export function MusculoProgramCard({
 
       {/* Flow: GYM */}
       {status === "gym" && (
-        <div className="space-y-5">
-          {/* Substep 1: Moda Perjalanan */}
-          <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">
-                2. Pilih Perjalanan (Rumah ↔ Musculo Gym · 2,1 km)
-              </span>
-              <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={separateReturn}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setSeparateReturn(checked);
-                    if (!checked) {
-                      setInbound(outbound);
-                      setInboundMinutes(outboundMinutes);
-                    }
-                  }}
-                  className="accent-[var(--color-accent)]"
-                />
-                <span>Pulang berbeda?</span>
-              </label>
-            </div>
-
-            {!separateReturn ? (
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { key: "jalan", label: "Jalan PP (~29 mnt)" },
-                    { key: "motor", label: "Motor PP (Treadmill Wajib)" },
-                    { key: "lari", label: "Lari PP" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => handleSelectPairCommute(m.key)}
-                    className={`min-h-10 rounded-well border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      outbound === m.key && inbound === m.key
-                        ? "border-accent bg-accent-soft/70 text-ink"
-                        : "border-rule bg-paper-2 text-muted hover:text-ink"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium text-ink">
-                    Moda Pergi
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(["jalan", "motor", "lari"] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelectOutbound(m)}
-                        className={`rounded-well border py-1.5 text-xs font-medium capitalize ${
-                          outbound === m
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule bg-paper-2 text-muted"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium text-ink">
-                    Moda Pulang
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(["jalan", "motor", "lari"] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelectInbound(m)}
-                        className={`rounded-well border py-1.5 text-xs font-medium capitalize ${
-                          inbound === m
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule bg-paper-2 text-muted"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {(outbound !== "motor" || inbound !== "motor") && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(outbound === "jalan" || outbound === "lari") && (
-                  <div className="space-y-1">
-                    <Label htmlFor="musculo-ob-min" className="text-xs">
-                      Menit Pergi ({outbound})
-                    </Label>
-                    <Input
-                      id="musculo-ob-min"
-                      type="number"
-                      min={0}
-                      max={180}
-                      value={outboundMinutes}
-                      onChange={(e) =>
-                        setOutboundMinutes(Number(e.target.value) || 0)
-                      }
-                    />
-                  </div>
-                )}
-                {(inbound === "jalan" || inbound === "lari") && (
-                  <div className="space-y-1">
-                    <Label htmlFor="musculo-ib-min" className="text-xs">
-                      Menit Pulang ({inbound})
-                    </Label>
-                    <Input
-                      id="musculo-ib-min"
-                      type="number"
-                      min={0}
-                      max={180}
-                      value={inboundMinutes}
-                      onChange={(e) =>
-                        setInboundMinutes(Number(e.target.value) || 0)
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Substep 2: Check-in Kondisi Kaki */}
-          <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">
-                3. Check-in Kondisi Kaki & Riwayat &lt;48 Jam
-              </span>
-              <Badge
-                variant={
-                  decision.hasRecentHardOrHeavyLegs48h ? "warn" : "ok"
-                }
-                className="text-[11px]"
-              >
-                {decision.hasRecentHardOrHeavyLegs48h
-                  ? "Ada sesi keras / kaki berat <48 jam"
-                  : "Aman: tidak ada sesi keras/kaki berat <48 jam"}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { key: "segar", label: "Segar" },
-                  { key: "agak_pegal", label: "Agak Pegal" },
-                  { key: "sangat_pegal", label: "Sangat Pegal" },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => {
-                    setSoreness(s.key);
-                    setPlanOverride(null);
-                  }}
-                  className={`min-h-10 rounded-well border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    soreness === s.key
-                      ? "border-accent bg-accent text-accent-ink"
-                      : "border-rule bg-paper-2 text-muted hover:text-ink"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            {decision.sharpPainWarning && (
-              <div className="flex items-start gap-2.5 rounded-well border border-accent/40 bg-accent-soft/50 p-3 text-xs text-ink">
-                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-accent" />
-                <div className="space-y-1">
-                  <strong>
-                    Kaki Sangat Pegal — Saran Utama: pilih Rest atau Aktivitas
-                    Ringan.
-                  </strong>
-                  <p className="text-ink-2">
-                    Jika tetap berlatih di gym, fokuskan pada{" "}
-                    <strong>Tubuh Atas Ringan / Mobilitas</strong> dan{" "}
-                    <strong>
-                      hentikan latihan bila muncul nyeri tajam atau gejala yang
-                      tidak biasa
-                    </strong>
-                    .
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Substep 3: Rekomendasi Menu Beban & Aturan Treadmill */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            {/* Menu Beban */}
-            <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="block text-[11px] font-medium text-accent">
-                    Rekomendasi Sistem: Beban{" "}
-                    {decision.recommendedPlanKey === "upper_light"
-                      ? "Tubuh Atas Ringan"
-                      : decision.recommendedPlanKey}{" "}
-                    (Rotasi normal: {decision.normalRotationKey})
-                  </span>
-                  <h3 className="text-sm font-semibold text-ink">
-                    {activePlanSpec.title}
-                  </h3>
-                </div>
-                <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
+        <div className="space-y-4">
+          {/* Step 2: Perjalanan & Kondisi Kaki (Ringkas 2 kolom) */}
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Perjalanan */}
+            <div className="rounded-well border border-rule bg-paper p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink">
+                  2. Pergi–Pulang
+                </span>
+                <label className="flex items-center gap-1.5 text-[11px] text-muted cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={didStrength}
-                    onChange={(e) => setDidStrength(e.target.checked)}
+                    checked={separateReturn}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSeparateReturn(checked);
+                      if (!checked) {
+                        setInbound(outbound);
+                        setInboundMinutes(outboundMinutes);
+                      }
+                    }}
                     className="accent-[var(--color-accent)]"
                   />
-                  <span>Hitung sesi beban</span>
+                  <span>Pulang beda?</span>
                 </label>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {(["A", "B", "C", "upper_light"] as const).map((k) => (
+              {!separateReturn ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { key: "jalan", label: "Jalan PP" },
+                      { key: "motor", label: "Motor PP" },
+                      { key: "lari", label: "Lari PP" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => handleSelectPairCommute(m.key)}
+                      className={`rounded-well border py-1.5 text-xs font-medium ${
+                        outbound === m.key && inbound === m.key
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-rule bg-paper-2 text-muted hover:text-ink"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="space-y-1">
+                    <span className="text-muted">Pergi</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["jalan", "motor", "lari"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => handleSelectOutbound(m)}
+                          className={`rounded-well border py-1 capitalize ${
+                            outbound === m
+                              ? "border-accent bg-accent text-accent-ink"
+                              : "border-rule bg-paper-2 text-muted"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-muted">Pulang</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["jalan", "motor", "lari"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => handleSelectInbound(m)}
+                          className={`rounded-well border py-1 capitalize ${
+                            inbound === m
+                              ? "border-accent bg-accent text-accent-ink"
+                              : "border-rule bg-paper-2 text-muted"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {(outbound === "jalan" ||
+                outbound === "lari" ||
+                inbound === "jalan" ||
+                inbound === "lari") && (
+                <div className="grid grid-cols-2 gap-2">
+                  {(outbound === "jalan" || outbound === "lari") && (
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <span className="text-muted shrink-0">Pergi:</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={180}
+                        value={outboundMinutes}
+                        onChange={(e) =>
+                          setOutboundMinutes(Number(e.target.value) || 0)
+                        }
+                        className="h-7 text-xs"
+                      />
+                      <span className="text-muted">mnt</span>
+                    </div>
+                  )}
+                  {(inbound === "jalan" || inbound === "lari") && (
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <span className="text-muted shrink-0">Pulang:</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={180}
+                        value={inboundMinutes}
+                        onChange={(e) =>
+                          setInboundMinutes(Number(e.target.value) || 0)
+                        }
+                        className="h-7 text-xs"
+                      />
+                      <span className="text-muted">mnt</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Kondisi Kaki */}
+            <div className="rounded-well border border-rule bg-paper p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink">
+                  3. Kondisi Kaki
+                </span>
+                <Badge
+                  variant={
+                    decision.hasRecentHardOrHeavyLegs48h ? "warn" : "ok"
+                  }
+                  className="text-[10px]"
+                >
+                  {decision.hasRecentHardOrHeavyLegs48h
+                    ? "Kaki berat <48j"
+                    : "Pulih (<48j aman)"}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { key: "segar", label: "Segar" },
+                    { key: "agak_pegal", label: "Agak Pegal" },
+                    { key: "sangat_pegal", label: "Sangat Pegal" },
+                  ] as const
+                ).map((s) => (
                   <button
-                    key={k}
+                    key={s.key}
                     type="button"
-                    onClick={() => setPlanOverride(k)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                      activePlanKey === k
+                    onClick={() => {
+                      setSoreness(s.key);
+                      setPlanOverride(null);
+                    }}
+                    className={`rounded-well border py-1.5 text-xs font-medium ${
+                      soreness === s.key
                         ? "border-accent bg-accent text-accent-ink"
                         : "border-rule bg-paper-2 text-muted hover:text-ink"
                     }`}
                   >
-                    {k === "upper_light" ? "Tubuh Atas Ringan" : `Beban ${k}`}
+                    {s.label}
                   </button>
                 ))}
               </div>
 
+              {decision.sharpPainWarning && (
+                <p className="flex items-start gap-1.5 text-[11px] text-accent">
+                  <ShieldAlert size={13} className="mt-0.5 shrink-0" />
+                  <span>
+                    Sangat pegal: disarankan <strong>Rest / Ringan</strong>.
+                    Hentikan bila muncul nyeri tajam.
+                  </span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Step 3: Fokus Menu Hari Ini + Animasi Gerakan (2 kolom) */}
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
+            {/* Kiri: Daftar Gerakan Kompak */}
+            <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span className="block text-[11px] font-medium text-accent">
+                    Menu Disarankan Hari Ini
+                  </span>
+                  <h3 className="text-sm font-semibold text-ink">
+                    {activePlanSpec.title}
+                  </h3>
+                  <p className="text-[11px] text-muted">
+                    {activePlanSpec.subtitle}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={markAllRequiredDone}
+                    className="h-7 px-2.5 text-[11px]"
+                  >
+                    Tandai Semua
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPlanSwitcher((v) => !v)}
+                    className="text-[11px] text-muted underline hover:text-ink px-1"
+                  >
+                    Ganti
+                  </button>
+                </div>
+              </div>
+
+              {showPlanSwitcher && (
+                <div className="flex flex-wrap gap-1.5 border-b border-rule pb-2.5">
+                  {(["A", "B", "C", "upper_light"] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        setPlanOverride(k);
+                        setSelectedMoveIdx(0);
+                      }}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                        activePlanKey === k
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-rule bg-paper-2 text-muted hover:text-ink"
+                      }`}
+                    >
+                      {k === "upper_light" ? "Tubuh Atas Ringan" : `Beban ${k}`}
+                    </button>
+                  ))}
+                  <label className="ml-auto flex items-center gap-1.5 text-[11px] text-ink-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={didStrength}
+                      onChange={(e) => setDidStrength(e.target.checked)}
+                      className="accent-[var(--color-accent)]"
+                    />
+                    <span>Hitung sesi beban</span>
+                  </label>
+                </div>
+              )}
+
               {decision.reduceLegSets && (
                 <p className="text-[11px] font-medium text-accent">
-                  Penyesuaian aktif: kurangi set gerakan kaki agar beban kaki
-                  tidak menumpuk.
+                  Volume kaki dikurangi 1 set otomatis karena kondisi kaki /
+                  lari / &lt;48 jam.
                 </p>
               )}
 
-              <div className="space-y-2">
-                {activePlanSpec.moves.map((move) => {
-                  const targetSetsReps =
+              <div className="space-y-1.5">
+                {activePlanSpec.moves.map((move, idx) => {
+                  const targetSr =
                     decision.reduceLegSets && move.adjustedSetsReps
                       ? move.adjustedSetsReps
                       : move.normalSetsReps;
-                  const prevActual = findLastActualForExercise(
-                    selectedDate,
-                    musculoLogs,
-                    move.name,
-                  );
+                  const isSelected = idx === safeMoveIdx;
+                  const isDone =
+                    Boolean(doneMoves[move.name]) ||
+                    (exerciseInputs[move.name] ?? "").trim().length > 0;
+                  const actualText = (exerciseInputs[move.name] ?? "").trim();
+
                   return (
                     <div
                       key={move.name}
-                      className="rounded-well border border-rule bg-paper-2/50 p-2.5 space-y-1.5"
+                      className={`flex items-center gap-2 rounded-well border px-3 py-2 transition-colors ${
+                        isSelected
+                          ? "border-accent bg-accent-soft/50"
+                          : "border-rule bg-paper-2/40 hover:bg-paper-2"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-ink">
-                          {move.name}
-                        </span>
-                        <span className="font-mono font-semibold text-accent bh-num">
-                          {targetSetsReps}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-                        <span>{move.equipment}</span>
-                        {prevActual && (
-                          <span className="font-mono">
-                            Terakhir: {prevActual}
+                      <button
+                        type="button"
+                        onClick={() => toggleMoveDone(move.name)}
+                        aria-label={`Tandai ${move.name} selesai`}
+                        className={`flex size-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                          isDone
+                            ? "border-accent bg-accent text-accent-ink"
+                            : "border-rule-strong bg-paper text-transparent"
+                        }`}
+                      >
+                        <Check size={12} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMoveIdx(idx)}
+                        className="flex flex-1 items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-ink">
+                            {move.name}{" "}
+                            {move.optional && (
+                              <span className="font-normal text-muted">
+                                (opsional)
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </div>
-                      <Input
-                        value={exerciseInputs[move.name] ?? ""}
-                        onChange={(e) =>
-                          setExerciseInputs((prev) => ({
-                            ...prev,
-                            [move.name]: e.target.value,
-                          }))
-                        }
-                        placeholder={
-                          prevActual
-                            ? `Catat aktual (mis. ${prevActual})`
-                            : "Catat aktual (mis. 2x8 @ 40kg)"
-                        }
-                        className="h-8 text-xs"
-                      />
+                          <span className="block truncate text-[11px] text-muted">
+                            {actualText ? `Aktual: ${actualText}` : move.equipment}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-xs font-semibold text-accent bh-num">
+                          {targetSr}
+                        </span>
+                      </button>
                     </div>
                   );
                 })}
               </div>
 
-              <ul className="space-y-0.5 border-t border-rule pt-2 text-[11px] text-muted">
-                {MUSCULO_ROUTE_INFO.executionRules.map((rule) => (
-                  <li key={rule}>• {rule}</li>
-                ))}
-              </ul>
-
-              <div className="grid grid-cols-2 gap-2.5 border-t border-rule pt-2">
+              <div className="grid grid-cols-2 gap-2 border-t border-rule pt-2.5">
                 <div className="space-y-1">
-                  <Label htmlFor="musculo-str-dur" className="text-xs">
+                  <Label htmlFor="musculo-str-dur" className="text-[11px]">
                     Durasi Beban (mnt)
                   </Label>
                   <Input
@@ -1156,11 +1189,12 @@ export function MusculoProgramCard({
                     onChange={(e) =>
                       setStrengthDuration(Number(e.target.value) || 0)
                     }
+                    className="h-8 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="musculo-str-rpe" className="text-xs">
-                    RPE Beban (1–10)
+                  <Label htmlFor="musculo-str-rpe" className="text-[11px]">
+                    Berat / RPE (1–10)
                   </Label>
                   <Input
                     id="musculo-str-rpe"
@@ -1173,73 +1207,120 @@ export function MusculoProgramCard({
                         Math.min(10, Math.max(1, Number(e.target.value) || 1)),
                       )
                     }
+                    className="h-8 text-xs"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Aturan & Catatan Treadmill */}
-            <div className="flex flex-col justify-between gap-4 rounded-well border border-rule bg-paper p-4">
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-accent">
-                    <Activity size={12} /> Aturan Treadmill Hari Ini
-                  </span>
-                  <h3 className="text-sm font-semibold text-ink">
-                    {decision.treadmillGuidanceTitle}
-                  </h3>
-                  <p className="text-xs text-ink-2 leading-relaxed">
-                    {decision.treadmillGuidanceDetail}
-                  </p>
-                </div>
+            {/* Kanan: Animasi Gerakan Terpilih + Input Catatan Gerakan Ini */}
+            <div className="space-y-3">
+              <WorkoutAnimationPlayer move={currentPlannedMove} />
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Pilihan Treadmill Aktual</Label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { key: "none", label: "Tidak Ada" },
-                        { key: "walk", label: "Jalan Santai" },
-                        { key: "easy", label: "Mudah (20–30m)" },
-                        { key: "threshold", label: "Threshold (3×6m)" },
-                        { key: "vo2max_4x4", label: "VO2max 4×4m" },
-                      ] as const
-                    ).map((tm) => (
-                      <button
-                        key={tm.key}
-                        type="button"
-                        onClick={() => handleSelectTreadmillType(tm.key)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                          treadmillType === tm.key
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule bg-paper-2 text-muted hover:text-ink"
-                        }`}
-                      >
-                        {tm.label}
-                      </button>
-                    ))}
-                  </div>
+              <div className="rounded-well border border-rule bg-paper p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <Label htmlFor="musculo-active-ex" className="font-semibold">
+                    Catat beban untuk: {currentMoveSpec.name}
+                  </Label>
+                  {findLastActualForExercise(
+                    selectedDate,
+                    musculoLogs,
+                    currentMoveSpec.name,
+                  ) && (
+                    <span className="font-mono text-[11px] text-muted">
+                      Terakhir:{" "}
+                      {findLastActualForExercise(
+                        selectedDate,
+                        musculoLogs,
+                        currentMoveSpec.name,
+                      )}
+                    </span>
+                  )}
+                </div>
+                <Input
+                  id="musculo-active-ex"
+                  value={exerciseInputs[currentMoveSpec.name] ?? ""}
+                  onChange={(e) =>
+                    setExerciseInputs((prev) => ({
+                      ...prev,
+                      [currentMoveSpec.name]: e.target.value,
+                    }))
+                  }
+                  placeholder="Opsional — mis. 2x8 @ 40kg (atau cukup centang di kiri)"
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Step 4: Treadmill & Simpan (Ringkas) */}
+          <div className="rounded-well border border-rule bg-paper p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                  <Activity size={13} className="text-accent" />
+                  {decision.treadmillGuidanceTitle}
+                </span>
+                <p className="text-[11px] text-muted">
+                  {decision.treadmillGuidanceDetail}
+                </p>
+              </div>
+              {!hasMotor && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowOptionalTreadmill((v) => !v)}
+                  className="h-7 text-[11px]"
+                >
+                  {showOptionalTreadmill
+                    ? "Tutup Treadmill"
+                    : "+ Tambah Treadmill"}
+                </Button>
+              )}
+            </div>
+
+            {(hasMotor || showOptionalTreadmill) && (
+              <div className="space-y-2.5 border-t border-rule pt-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { key: "none", label: "Tidak Ada" },
+                      { key: "walk", label: "Jalan Santai" },
+                      { key: "easy", label: "Mudah (20–30m)" },
+                      { key: "threshold", label: "Threshold (3×6m)" },
+                      { key: "vo2max_4x4", label: "VO2max 4×4m" },
+                    ] as const
+                  ).map((tm) => (
+                    <button
+                      key={tm.key}
+                      type="button"
+                      onClick={() => handleSelectTreadmillType(tm.key)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                        treadmillType === tm.key
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-rule bg-paper-2 text-muted hover:text-ink"
+                      }`}
+                    >
+                      {tm.label}
+                    </button>
+                  ))}
                 </div>
 
                 {vo2ThresholdConflictWarning && (
-                  <div className="flex items-start gap-2 rounded-well border border-accent/40 bg-accent-soft/50 p-2.5 text-[11px] text-ink">
-                    <AlertTriangle
-                      size={14}
-                      className="mt-0.5 shrink-0 text-accent"
-                    />
+                  <p className="flex items-start gap-1.5 text-[11px] text-accent">
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0" />
                     <span>
-                      Peringatan: sudah ada sesi keras (Threshold / VO2max 4×4)
-                      dalam minggu ini. Format <code>4 × 4 menit</code> dan{" "}
-                      <em>Threshold</em> sama-sama sesi keras dan sebaiknya
-                      tidak dijadwalkan berdekatan pada tahap awal.
+                      Sudah ada sesi keras di minggu ini — hindari menjadwalkan
+                      VO2max 4×4 dan Threshold berdekatan.
                     </span>
-                  </div>
+                  </p>
                 )}
 
                 {treadmillType !== "none" && (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 sm:max-w-xs">
                     <div className="space-y-1">
-                      <Label htmlFor="musculo-tm-dur" className="text-xs">
+                      <Label htmlFor="musculo-tm-dur" className="text-[11px]">
                         Durasi Treadmill (mnt)
                       </Label>
                       <Input
@@ -1251,11 +1332,12 @@ export function MusculoProgramCard({
                         onChange={(e) =>
                           setTreadmillMinutes(Number(e.target.value) || 0)
                         }
+                        className="h-8 text-xs"
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="musculo-tm-rpe" className="text-xs">
-                        RPE Treadmill (1–10)
+                      <Label htmlFor="musculo-tm-rpe" className="text-[11px]">
+                        RPE (1–10)
                       </Label>
                       <Input
                         id="musculo-tm-rpe"
@@ -1271,55 +1353,34 @@ export function MusculoProgramCard({
                             ),
                           )
                         }
+                        className="h-8 text-xs"
                       />
                     </div>
                   </div>
                 )}
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="musculo-gym-notes" className="text-xs">
-                    Catatan Sesi
-                  </Label>
-                  <Input
-                    id="musculo-gym-notes"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Contoh: Squat terasa stabil, jeda aman"
-                  />
-                </div>
               </div>
+            )}
 
-              {/* Live Summary & Save */}
-              <div className="space-y-3 border-t border-rule pt-3">
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-well border border-rule bg-paper-2/60 px-2.5 py-2">
-                    <span className="block text-[11px] text-muted">
-                      Menit Aerobik Hari Ini
-                    </span>
-                    <strong className="font-mono text-sm text-ink bh-num">
-                      {liveAerobicMinutes} mnt
-                    </strong>
-                  </div>
-                  <div className="rounded-well border border-rule bg-paper-2/60 px-2.5 py-2">
-                    <span className="block text-[11px] text-muted">
-                      Skor Beban (Load)
-                    </span>
-                    <strong className="font-mono text-sm text-ink bh-num">
-                      {liveSessionLoad}{" "}
-                      <span className="text-[10px] font-normal text-muted">
-                        ({liveStrengthLoad} + {liveTreadmillLoad})
-                      </span>
-                    </strong>
-                  </div>
-                </div>
-
+            <div className="flex flex-col gap-2.5 border-t border-rule pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex-1">
+                <Input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Catatan sesi hari ini (opsional)"
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-muted bh-num shrink-0">
+                  +{liveAerobicMinutes} mnt aerobik · Load {liveSessionLoad}
+                </span>
                 <Button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSubmit()}
-                  className="w-full"
+                  className="shrink-0"
                 >
-                  {saving ? "Menyimpan Log..." : "Simpan Log Musculo Gym"}
+                  {saving ? "Menyimpan..." : "Simpan Latihan"}
                 </Button>
               </div>
             </div>

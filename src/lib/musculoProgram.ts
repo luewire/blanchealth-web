@@ -1,3 +1,4 @@
+import type { Muscle } from "react-body-highlighter";
 import type {
   MusculoCommuteMode,
   MusculoExerciseActual,
@@ -6,6 +7,7 @@ import type {
   MusculoSoreness,
   MusculoTreadmillType,
 } from "@/lib/convexClient";
+import type { PlannedMove } from "@/lib/workoutProgram";
 
 export const MUSCULO_ROUTE_INFO = {
   gymName: "Musculo Gym",
@@ -21,10 +23,15 @@ export const MUSCULO_ROUTE_INFO = {
 
 export interface MusculoMoveSpec {
   name: string;
+  slug: string;
+  cueId: string;
+  tempo: string;
+  muscles: Muscle[];
   normalSetsReps: string;
   adjustedSetsReps?: string;
   equipment: string;
   isLegMove?: boolean;
+  optional?: boolean;
 }
 
 export interface MusculoPlanSpec {
@@ -34,6 +41,29 @@ export interface MusculoPlanSpec {
   moves: MusculoMoveSpec[];
 }
 
+export function toPlannedMove(
+  move: MusculoMoveSpec,
+  reduceLegSets: boolean,
+): PlannedMove {
+  const sr =
+    reduceLegSets && move.adjustedSetsReps
+      ? move.adjustedSetsReps
+      : move.normalSetsReps;
+  const setsMatch = sr.match(/^(\d+)/);
+  const sets = setsMatch ? Number(setsMatch[1]) : 2;
+  return {
+    slug: move.slug,
+    name: move.name,
+    sets,
+    reps: sr,
+    rir: "2–3 RIR",
+    tempo: move.tempo,
+    cueId: move.cueId,
+    muscles: move.muscles,
+    phaseLabel: "Inti",
+  };
+}
+
 export const MUSCULO_PLANS: Record<
   Exclude<MusculoPlanKey, "none">,
   MusculoPlanSpec
@@ -41,10 +71,14 @@ export const MUSCULO_PLANS: Record<
   A: {
     key: "A",
     title: "Beban A — Seluruh Tubuh, Fokus Kaki",
-    subtitle: "Fokus kekuatan tubuh bawah & dorong-tarik utama",
+    subtitle: "Kerjakan gerakan utama (gerakan opsional boleh dilewati)",
     moves: [
       {
         name: "Squat",
+        slug: "squat",
+        cueId: "Turun terkontrol dengan dada tegak, dorong lantai melalui tengah telapak kaki.",
+        tempo: "3-1-1",
+        muscles: ["quadriceps", "gluteal"],
         normalSetsReps: "2–3 × 6–10",
         adjustedSetsReps: "1–2 × 6–10",
         equipment: "Smith machine atau dumbbell goblet squat",
@@ -52,6 +86,10 @@ export const MUSCULO_PLANS: Record<
       },
       {
         name: "Romanian deadlift",
+        slug: "romanian-deadlift",
+        cueId: "Dorong pinggul ke belakang dengan lutut sedikit menekuk, rasakan tarikan hamstring.",
+        tempo: "3-1-1",
+        muscles: ["hamstring", "gluteal", "lower-back"],
         normalSetsReps: "2–3 × 8–12",
         adjustedSetsReps: "1–2 × 8–12",
         equipment: "Dumbbell atau barbell",
@@ -59,20 +97,33 @@ export const MUSCULO_PLANS: Record<
       },
       {
         name: "Chest press",
+        slug: "machine-chest-press",
+        cueId: "Dorong pegangan mesin terkontrol ke depan, jaga bahu tetap menempel bantalan.",
+        tempo: "2-1-1",
+        muscles: ["chest", "triceps", "front-deltoids"],
         normalSetsReps: "2–3 × 8–12",
         equipment: "Mesin chest press atau dumbbell di bangku",
       },
       {
         name: "Lat pulldown",
+        slug: "lat-pulldown",
+        cueId: "Tarik palang ke dada atas, arahkan siku ke bawah tanpa mengayun badan.",
+        tempo: "2-1-2",
+        muscles: ["upper-back", "biceps"],
         normalSetsReps: "2–3 × 8–12",
         equipment: "Cable machine",
       },
       {
         name: "Hip abductor",
+        slug: "hip-thrust",
+        cueId: "Buka paha ke samping secara terkontrol tanpa menghentak pinggang.",
+        tempo: "2-1-2",
+        muscles: ["gluteal", "abductors"],
         normalSetsReps: "2 × 12–15",
         adjustedSetsReps: "1 × 12–15",
         equipment: "Mesin (opsional, jika tersedia)",
         isLegMove: true,
+        optional: true,
       },
     ],
   },
@@ -83,31 +134,55 @@ export const MUSCULO_PLANS: Record<
     moves: [
       {
         name: "Incline dumbbell press",
+        slug: "incline-bench-press",
+        cueId: "Turunkan dumbbell terkontrol ke dada atas, dorong stabil tanpa mengunci siku.",
+        tempo: "2-1-1",
+        muscles: ["chest", "front-deltoids", "triceps"],
         normalSetsReps: "2–3 × 8–12",
         equipment: "Dumbbell + bangku incline",
       },
       {
         name: "Seated row",
+        slug: "seated-row",
+        cueId: "Tarik pegangan ke perut sambil merapatkan tulang belikat.",
+        tempo: "2-1-2",
+        muscles: ["upper-back", "biceps"],
         normalSetsReps: "2–3 × 8–12",
         equipment: "Cable machine atau mesin row",
       },
       {
         name: "Shoulder press",
+        slug: "seated-dumbbell-press",
+        cueId: "Sandarkan punggung rapat, dorong vertikal stabil tanpa melengkungkan pinggang.",
+        tempo: "2-1-1",
+        muscles: ["front-deltoids", "triceps"],
         normalSetsReps: "2 × 8–12",
         equipment: "Dumbbell atau mesin",
       },
       {
         name: "Face pull",
+        slug: "face-pull",
+        cueId: "Tarik tali ke arah dahi/pelipis sambil membuka siku ke samping.",
+        tempo: "2-1-2",
+        muscles: ["back-deltoids", "upper-back"],
         normalSetsReps: "2 × 12–15",
         equipment: "Cable machine",
       },
       {
         name: "Biceps curl",
+        slug: "dumbbell-bench-press",
+        cueId: "Kunci siku di samping tubuh, angkat beban terkontrol tanpa mengayun bahu.",
+        tempo: "2-1-2",
+        muscles: ["biceps"],
         normalSetsReps: "2 × 10–15",
         equipment: "Dumbbell atau kabel",
       },
       {
         name: "Triceps pushdown",
+        slug: "tricep-pushdown",
+        cueId: "Kunci siku di samping rusuk dan luruskan lengan penuh ke bawah.",
+        tempo: "2-1-2",
+        muscles: ["triceps"],
         normalSetsReps: "2 × 10–15",
         equipment: "Cable machine",
       },
@@ -120,6 +195,10 @@ export const MUSCULO_PLANS: Record<
     moves: [
       {
         name: "Leg press / Hack squat",
+        slug: "leg-press",
+        cueId: "Dorong platform merata dari tumit dan telapak kaki tanpa mengunci lutut keras.",
+        tempo: "3-1-1",
+        muscles: ["quadriceps", "gluteal"],
         normalSetsReps: "2 × 8–12",
         adjustedSetsReps: "1 × 8–12",
         equipment: "Mesin (fallback: DB goblet squat)",
@@ -127,6 +206,10 @@ export const MUSCULO_PLANS: Record<
       },
       {
         name: "Seated leg curl",
+        slug: "seated-leg-curl",
+        cueId: "Tekuk lutut penuh ke belakang dan tahan 1 detik sebelum kembali perlahan.",
+        tempo: "2-1-2",
+        muscles: ["hamstring"],
         normalSetsReps: "2 × 10–15",
         adjustedSetsReps: "1 × 10–15",
         equipment: "Mesin (fallback: DB RDL)",
@@ -134,16 +217,28 @@ export const MUSCULO_PLANS: Record<
       },
       {
         name: "Dumbbell bench press",
+        slug: "dumbbell-bench-press",
+        cueId: "Turunkan dumbbell terkontrol sejajar dada, dorong penuh.",
+        tempo: "2-1-1",
+        muscles: ["chest", "triceps"],
         normalSetsReps: "2 × 8–12",
         equipment: "Dumbbell + bangku",
       },
       {
         name: "One-arm dumbbell row",
+        slug: "one-arm-dumbbell-row",
+        cueId: "Tarik beban ke arah pinggul dan tahan 1 detik di puncak.",
+        tempo: "2-1-2",
+        muscles: ["upper-back", "biceps"],
         normalSetsReps: "2 × 8–12 / sisi",
         equipment: "Dumbbell + bangku",
       },
       {
         name: "Dead bug atau plank",
+        slug: "dead-bug",
+        cueId: "Tempelkan punggung bawah rapat ke lantai sepanjang gerakan.",
+        tempo: "2-1-2",
+        muscles: ["abs"],
         normalSetsReps: "2 set",
         equipment: "Berat badan",
       },
@@ -156,21 +251,37 @@ export const MUSCULO_PLANS: Record<
     moves: [
       {
         name: "Seated row ringan",
+        slug: "seated-row",
+        cueId: "Tarik pegangan ringan ke perut dengan tempo santai dan napas teratur.",
+        tempo: "2-1-2",
+        muscles: ["upper-back", "biceps"],
         normalSetsReps: "2 × 10–12",
         equipment: "Cable machine atau mesin row",
       },
       {
         name: "Chest press ringan",
+        slug: "machine-chest-press",
+        cueId: "Dorong beban ringan dengan kontrol penuh tanpa memaksakan kegagalan.",
+        tempo: "2-1-1",
+        muscles: ["chest", "triceps"],
         normalSetsReps: "2 × 10–12",
         equipment: "Mesin chest press atau dumbbell",
       },
       {
         name: "Face pull",
+        slug: "face-pull",
+        cueId: "Tarik tali ke arah dahi dengan beban ringan untuk postur bahu.",
+        tempo: "2-1-2",
+        muscles: ["back-deltoids", "upper-back"],
         normalSetsReps: "2 × 12–15",
         equipment: "Cable machine",
       },
       {
         name: "Mobilitas pinggul & pergelangan",
+        slug: "kneeling-hip-flexor-stretch",
+        cueId: "Lakukan peregangan pinggul dan pergelangan kaki secara perlahan tanpa memaksa nyeri.",
+        tempo: "3-2-3",
+        muscles: ["gluteal", "calves"],
         normalSetsReps: "10 menit",
         equipment: "Matras / area peregangan",
       },
