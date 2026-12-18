@@ -157,11 +157,15 @@ export function MusculoProgramCard({
   );
 
   const [status, setStatus] = useState<MusculoStatus>(weeklySlot.status);
-  const [lightKind, setLightKind] = useState<"jalan_santai" | "mobilitas">(
-    "jalan_santai",
+  const [lightKind, setLightKind] = useState<
+    "jalan_santai" | "mobilitas" | "easy_run_5k"
+  >(weeklySlot.lightKind ?? "jalan_santai");
+  const [lightDuration, setLightDuration] = useState<number>(
+    weeklySlot.defaultDuration ?? 30,
   );
-  const [lightDuration, setLightDuration] = useState<number>(30);
-  const [lightRpe, setLightRpe] = useState<number>(3);
+  const [lightRpe, setLightRpe] = useState<number>(
+    weeklySlot.defaultRpe ?? 3,
+  );
 
   const [outbound, setOutbound] = useState<MusculoCommuteMode>("jalan");
   const [inbound, setInbound] = useState<MusculoCommuteMode>("jalan");
@@ -206,7 +210,11 @@ export function MusculoProgramCard({
     if (existingLog) {
       setStatus(existingLog.status);
       setLightKind(
-        existingLog.lightKind === "mobilitas" ? "mobilitas" : "jalan_santai",
+        existingLog.lightKind === "mobilitas"
+          ? "mobilitas"
+          : existingLog.lightKind === "easy_run_5k"
+            ? "easy_run_5k"
+            : "jalan_santai",
       );
       setLightDuration(existingLog.duration || 30);
       setLightRpe(existingLog.rpe || 3);
@@ -268,9 +276,9 @@ export function MusculoProgramCard({
       setNotes(existingLog.notes || "");
     } else {
       setStatus(weeklySlot.status);
-      setLightKind("jalan_santai");
-      setLightDuration(30);
-      setLightRpe(3);
+      setLightKind(weeklySlot.lightKind ?? "jalan_santai");
+      setLightDuration(weeklySlot.defaultDuration ?? 30);
+      setLightRpe(weeklySlot.defaultRpe ?? 3);
       setOutbound("jalan");
       setInbound("jalan");
       setSeparateReturn(false);
@@ -691,7 +699,9 @@ export function MusculoProgramCard({
               ? log.status === "rest"
                 ? "✓ Rest"
                 : log.status === "light"
-                  ? "✓ Ringan"
+                  ? log.lightKind === "easy_run_5k"
+                    ? "✓ Easy 5K"
+                    : "✓ Ringan"
                   : log.planKey !== "none"
                     ? `✓ ${log.planKey === "upper_light" ? "Ringan" : `Beban ${log.planKey}`}`
                     : "✓ Gym"
@@ -760,7 +770,7 @@ export function MusculoProgramCard({
           {(
             [
               { key: "rest", label: "Rest (Istirahat)" },
-              { key: "light", label: "Aktivitas Ringan" },
+              { key: "light", label: "Easy Run 5K / Ringan" },
               { key: "gym", label: "Ke Musculo Gym" },
             ] as const
           ).map((item) => {
@@ -866,23 +876,43 @@ export function MusculoProgramCard({
         </Well>
       )}
 
-      {/* Flow: AKTIVITAS RINGAN */}
+      {/* Flow: AKTIVITAS RINGAN / EASY RUN 5K */}
       {status === "light" && (
         <Well className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Jenis</Label>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    { key: "jalan_santai", label: "Jalan Santai" },
-                    { key: "mobilitas", label: "Mobilitas" },
+                    {
+                      key: "easy_run_5k",
+                      label: "Easy Run 5K",
+                      dur: 35,
+                      rpe: 5,
+                    },
+                    {
+                      key: "jalan_santai",
+                      label: "Jalan Santai",
+                      dur: 30,
+                      rpe: 3,
+                    },
+                    {
+                      key: "mobilitas",
+                      label: "Mobilitas",
+                      dur: 20,
+                      rpe: 3,
+                    },
                   ] as const
                 ).map((k) => (
                   <button
                     key={k.key}
                     type="button"
-                    onClick={() => setLightKind(k.key)}
+                    onClick={() => {
+                      setLightKind(k.key);
+                      setLightDuration(k.dur);
+                      setLightRpe(k.rpe);
+                    }}
                     className={`flex-1 rounded-well border px-2.5 py-2 text-xs font-medium ${
                       lightKind === k.key
                         ? "border-accent bg-accent text-accent-ink"

@@ -539,6 +539,9 @@ export function findLastActualForExercise(
 export interface MusculoWeeklySlot {
   dayIndexMon0: number; // 0 = Sen .. 6 = Min
   status: "rest" | "light" | "gym";
+  lightKind?: "jalan_santai" | "mobilitas" | "easy_run_5k";
+  defaultDuration?: number;
+  defaultRpe?: number;
   shortBadge: string;
   title: string;
   subtitle: string;
@@ -552,14 +555,14 @@ export interface MusculoWeeklySlot {
  * - Senin: Beban A (Seluruh Tubuh · Fokus Kaki)
  * - Selasa: Rest (Pemulihan)
  * - Rabu: Beban B (Tubuh Atas)
- * - Kamis: Kardio Kualitas / Jalan Santai (Treadmill Threshold bila motor & siap, atau Aktivitas Ringan)
+ * - Kamis: Easy Run 5K (Lari santai Zona 2, ~35 mnt)
  * - Jumat: Rest (Pemulihan)
  * - Sabtu: Beban C (Seluruh Tubuh Ringan)
  * - Minggu: Rest Penuh
  */
 export function getRecommendedWeeklySlot(
   dateStr: string,
-  runningFamiliar: boolean,
+  _runningFamiliar: boolean,
 ): MusculoWeeklySlot {
   const dt = parseIsoDateUTC(dateStr);
   const utcDay = dt.getUTCDay(); // 0 Sun .. 6 Sat
@@ -603,16 +606,16 @@ export function getRecommendedWeeklySlot(
       return {
         dayIndexMon0,
         status: "light",
-        shortBadge: runningFamiliar ? "Kardio" : "Ringan",
-        title: runningFamiliar
-          ? "Jadwal Kamis: Kardio Kualitas / Jalan Santai"
-          : "Jadwal Kamis: Jalan Santai / Mobilitas (30 mnt)",
-        subtitle: runningFamiliar
-          ? "Bisa jalan santai 30 mnt atau ke gym untuk Treadmill Threshold (1×/minggu)."
-          : "Aktivitas ringan untuk pemulihan aktif tanpa membebani sendi.",
+        lightKind: "easy_run_5k",
+        defaultDuration: 35,
+        defaultRpe: 5,
+        shortBadge: "Easy 5K",
+        title: "Jadwal Kamis: Easy Run 5K (~35 mnt)",
+        subtitle:
+          "Lari santai 5 km dengan napas nyaman (intensitas percakapan, RPE 4–5).",
         planKey: "upper_light",
         didStrength: false,
-        defaultTreadmill: runningFamiliar ? "threshold" : "easy",
+        defaultTreadmill: "easy",
       };
     case 4:
       return {
