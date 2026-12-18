@@ -30,6 +30,54 @@ export type WorkoutMode = "hybrid" | "strength" | "endurance";
 export type WorkoutEquipment = "gym" | "dumbbell" | "home";
 export type WorkoutReadiness = "full" | "light" | "recovery";
 
+export interface MusculoExerciseActual {
+  name: string;
+  actual: string;
+}
+
+export type MusculoStatus = "rest" | "light" | "gym";
+export type MusculoCommuteMode = "jalan" | "motor" | "lari" | "none";
+export type MusculoSoreness = "segar" | "agak_pegal" | "sangat_pegal";
+export type MusculoPlanKey = "A" | "B" | "C" | "upper_light" | "none";
+export type MusculoTreadmillType =
+  | "none"
+  | "walk"
+  | "easy"
+  | "threshold"
+  | "vo2max_4x4";
+
+export interface MusculoGymLog {
+  _id?: string;
+  localDate: string;
+  timestampMs: number;
+  status: MusculoStatus;
+  lightKind?: string;
+  didStrengthTraining: boolean;
+  planKey: string;
+  outbound: string;
+  inbound: string;
+  outboundMinutes: number;
+  inboundMinutes: number;
+  soreness: MusculoSoreness;
+  treadmillType: string;
+  treadmillMinutes: number;
+  treadmillRpe: number;
+  treadmillLoad: number;
+  strengthDuration: number;
+  strengthRpe: number;
+  strengthLoad: number;
+  duration: number;
+  rpe: number;
+  sessionLoad: number;
+  aerobicMinutes: number;
+  isHardTreadmill: boolean;
+  isHeavyLegs: boolean;
+  isHeavyStrength: boolean;
+  exercisesActual: MusculoExerciseActual[];
+  notes: string;
+  updatedAt: number;
+}
+
 export interface DailySummary {
   localDate: string;
   caloriesKcal: number;
@@ -80,6 +128,7 @@ export interface DashboardState {
     workoutDaysPerWeek?: number;
     workoutPreferLowImpact?: boolean;
     workoutProteinPerKg?: number;
+    runningFamiliar?: boolean;
     anchorWeightKg?: number;
     manualCaloriesBackup?: number;
     manualProteinBackup?: number;
@@ -125,6 +174,7 @@ export interface DashboardState {
     createdAt: number;
   }>;
   summaries: DailySummary[];
+  musculoLogs?: MusculoGymLog[];
   workerHeartbeat: {
     workerId: string;
     version: string;
