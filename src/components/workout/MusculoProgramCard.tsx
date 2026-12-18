@@ -126,6 +126,7 @@ export function MusculoProgramCard({
     useState<boolean>(false);
   const [selectedMoveIdx, setSelectedMoveIdx] = useState<number>(0);
   const [doneMoves, setDoneMoves] = useState<Record<string, boolean>>({});
+  const [portion, setPortion] = useState<"full" | "light" | "recovery">("full");
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -276,19 +277,25 @@ export function MusculoProgramCard({
       setOutboundMinutes(MUSCULO_ROUTE_INFO.defaultWalkMinutes);
       setInboundMinutes(MUSCULO_ROUTE_INFO.defaultWalkMinutes);
       setSoreness("segar");
+      const autoLightBySleep =
+        typeof activeDateSleepMinutes === "number" &&
+        activeDateSleepMinutes > 0 &&
+        activeDateSleepMinutes <= 360;
+      const initPortion = autoLightBySleep ? "light" : "full";
+      setPortion(initPortion);
       setPlanOverride(null);
       setDidStrength(weeklySlot.didStrength);
       setTreadmillType("none");
       setShowOptionalTreadmill(false);
       setTreadmillMinutes(0);
       setTreadmillRpe(6);
-      setStrengthDuration(45);
-      setStrengthRpe(7);
+      setStrengthDuration(initPortion === "light" ? 30 : 45);
+      setStrengthRpe(initPortion === "light" ? 5 : 7);
       setExerciseInputs({});
       setDoneMoves({});
       setNotes("");
     }
-  }, [existingLog, selectedDate, weeklySlot]);
+  }, [existingLog, selectedDate, weeklySlot, activeDateSleepMinutes]);
 
   useEffect(() => {
     if (existingLog) return;
@@ -315,11 +322,14 @@ export function MusculoProgramCard({
     soreness,
   ]);
 
+  const effectiveReduceLegSets =
+    decision.reduceLegSets || portion === "light" || portion === "recovery";
   const activePlanKey: Exclude<MusculoPlanKey, "none"> =
     planOverride ??
-    (soreness === "sangat_pegal"
+    (portion === "recovery" || soreness === "sangat_pegal"
       ? "upper_light"
-      : soreness === "agak_pegal" ||
+      : portion === "light" ||
+          soreness === "agak_pegal" ||
           decision.hasRecentHardOrHeavyLegs48h ||
           outbound === "lari" ||
           inbound === "lari"
@@ -332,8 +342,8 @@ export function MusculoProgramCard({
   );
   const currentMoveSpec = activePlanSpec.moves[safeMoveIdx];
   const currentPlannedMove = useMemo(
-    () => toPlannedMove(currentMoveSpec, decision.reduceLegSets),
-    [currentMoveSpec, decision.reduceLegSets],
+    () => toPlannedMove(currentMoveSpec, effectiveReduceLegSets),
+    [currentMoveSpec, effectiveReduceLegSets],
   );
 
   const hasMotor = outbound === "motor" || inbound === "motor";
@@ -753,21 +763,85 @@ export function MusculoProgramCard({
               { key: "light", label: "Aktivitas Ringan" },
               { key: "gym", label: "Ke Musculo Gym" },
             ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setStatus(item.key)}
-              className={`min-h-11 rounded-well border px-3 py-2 text-xs font-semibold transition-colors ${
-                status === item.key
-                  ? "border-accent bg-accent text-accent-ink"
-                  : "border-rule bg-paper text-ink-2 hover:bg-paper-3/60"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          ).map((item) => {
+            const isRecommended = weeklySlot.status === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setStatus(item.key)}
+                className={`min-h-11 rounded-well border px-3 py-2 text-xs font-semibold transition-colors ${
+                  status === item.key
+                    ? "border-accent bg-accent text-accent-ink"
+                    : "border-rule bg-paper text-ink-2 hover:bg-paper-3/60"
+                }`}
+              >
+                <span className="block">{item.label}</span>
+                {isRecommended && (
+                  <span
+                    className={`mt-0.5 block text-[10px] font-normal ${
+                      status === item.key
+                        ? "text-accent-ink/85"
+                        : "text-accent"
+                    }`}
+                  >
+                    • Disarankan hari ini
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Porsi Latihan Otomatis */}
+        {status !== "rest" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-well border border-rule bg-paper px-3.5 py-2.5">
+            <div className="space-y-0.5">
+              <span className="block text-xs font-semibold text-ink">
+                Porsi Latihan Hari Ini
+              </span>
+              <span className="block text-[11px] text-muted">
+                {portion === "full"
+                  ? "Penuh: 2–3 set · RIR 2–3 (~45 mnt)"
+                  : portion === "light"
+                    ? "Ringan: kurangi 1 set kaki · intensitas sedang (~30 mnt)"
+                    : "Pemulihan: tubuh atas ringan / mobilitas (~20 mnt)"}
+              </span>
+            </div>
+            <div className="flex gap-1.5">
+              {(
+                [
+                  { key: "full", label: "Penuh", dur: 45, rpe: 7 },
+                  { key: "light", label: "Ringan", dur: 30, rpe: 5 },
+                  { key: "recovery", label: "Pemulihan", dur: 20, rpe: 3 },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => {
+                    setPortion(p.key);
+                    setPlanOverride(null);
+                    if (status === "gym") {
+                      setStrengthDuration(p.dur);
+                      setStrengthRpe(p.rpe);
+                    } else {
+                      setLightDuration(p.dur);
+                      setLightRpe(p.rpe);
+                    }
+                  }}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                    portion === p.key
+                      ? "border-accent bg-accent text-accent-ink"
+                      : "border-rule bg-paper-2 text-muted hover:text-ink"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Flow: REST */}
@@ -1095,17 +1169,17 @@ export function MusculoProgramCard({
                 </Button>
               </div>
 
-              {decision.reduceLegSets && (
+              {effectiveReduceLegSets && (
                 <p className="text-[11px] font-medium text-accent">
-                  Volume kaki dikurangi 1 set otomatis karena kondisi kaki /
-                  lari / &lt;48 jam.
+                  Volume kaki dikurangi 1 set otomatis sesuai porsi / kondisi
+                  kaki / &lt;48 jam.
                 </p>
               )}
 
               <div className="space-y-1.5">
                 {activePlanSpec.moves.map((move, idx) => {
                   const targetSr =
-                    decision.reduceLegSets && move.adjustedSetsReps
+                    effectiveReduceLegSets && move.adjustedSetsReps
                       ? move.adjustedSetsReps
                       : move.normalSetsReps;
                   const isSelected = idx === safeMoveIdx;
